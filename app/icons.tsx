@@ -1,6 +1,7 @@
 // Line icons drawn on a 24 × 24 grid.
 const PATHS = {
   home: "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z",
+  projects: "M4 9h16v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM9 9V6a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M4 14h16",
   expenses: "M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7V6a2 2 0 0 1 2-2h10M16 13.5h.01",
   accounts: "M4 6a2 2 0 0 1 2-2h3.5l2.5 3H18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z",
   letters: "M4 6h16v12H4zM4.5 6.5L12 13l7.500-6.500",

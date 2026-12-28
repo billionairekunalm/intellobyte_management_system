@@ -3,23 +3,27 @@ import { useEffect, useState } from "react";
 import { message, supabase, type SavedLetter } from "../lib/client.ts";
 import { bars, byCategory, filterExpenses, monthName, NO_FILTERS, rupees, total, type Expense } from "../lib/expenses.ts";
 import { longDate, today } from "../lib/letter.ts";
+import { pending, sum, type Project } from "../lib/projects.ts";
 import { loadExpenses } from "../lib/receipts.ts";
 import Bars from "./bars";
 import { DateTile } from "./date-tile";
 import { Art, Icon } from "./icons";
 import type { Tab } from "./page";
+import { loadProjects } from "./projects";
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
 
 export default function Home({ go }: { go: (tab: Tab, add?: boolean) => void }) {
   const [expenses, setExpenses] = useState<Expense[]>();
   const [letters, setLetters] = useState<{ month: number; latest: Pick<SavedLetter, "id" | "student_name" | "role_title" | "issue_date">[] }>();
+  const [projects, setProjects] = useState<Project[]>();
   const [error, setError] = useState("");
   const month = today().slice(0, 7);
 
   useEffect(() => {
     const fail = (e: unknown) => setError(message(e));
     loadExpenses().then(setExpenses, fail);
+    loadProjects().then(setProjects, fail);
     Promise.all([
       supabase.from("letters").select("id, student_name, role_title, issue_date").order("created_at", { ascending: false }).limit(4),
       supabase.from("letters").select("id", { count: "exact", head: true }).gte("created_at", new Date(`${month}-01T00:00:00`).toISOString()),
@@ -29,6 +33,7 @@ export default function Home({ go }: { go: (tab: Tab, add?: boolean) => void }) 
     }).catch(fail);
   }, []);
 
+  const owed = sum((projects ?? []).map((p) => ({ amount: pending(p) }))), live = (projects ?? []).filter((p) => p.status === "live").length;
   const spent = filterExpenses(expenses ?? [], { ...NO_FILTERS, period: month });
   const top = byCategory(spent)[0];
   // `end` is the comma or full stop after the word, kept on the same line as it.
@@ -39,9 +44,10 @@ export default function Home({ go }: { go: (tab: Tab, add?: boolean) => void }) 
       <section className="today">
         <p className="when"><b>{greeting()}</b> {longDate(today())}</p>
         <h1 className="story">
-          {!expenses || !letters ? (error ? "Your office is here, but the latest numbers did not load." : "Getting your office ready…") : (
+          {!expenses || !letters || !projects ? (error ? "Your office is here, but the latest numbers did not load." : "Getting your office ready…") : (
             <>
               This month you {spent.length ? <>spent {word("expenses", "o-coin", rupees(total(spent)), top ? "," : ".")}{top && <> mostly on {top.category.toLowerCase()}.</>}</> : <>have {word("expenses", "o-coin", "no expenses")} yet.</>}{" "}
+              {projects.length > 0 && <>{word("projects", "o-bag", `${live || "No"} project${live === 1 ? "" : "s"}`)} {live === 1 ? "is" : "are"} live{owed > 0 ? <>, with <b>{rupees(owed)}</b> still to receive.</> : "."}{" "}</>}
               You made {word("history", "o-letter", letters.month === 1 ? "1 letter" : `${letters.month || "no"} letters`, ",")} and your logins are safe in the {word("accounts", "o-key", "vault", ".")}
             </>
           )}

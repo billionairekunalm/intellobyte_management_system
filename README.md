@@ -5,9 +5,10 @@ Copy `.env.example` to `.env.local` and fill in your Supabase URL and publishabl
 - **Roles and descriptions:** `lib/roles.ts` (or add your own inside the app; those are stored in Supabase)
 - **Letter wording, positions and PDF:** `lib/letter.ts`
 - **Letterhead artwork:** `public/letter/` (the PDF prints; the PNG is the on-screen preview, so replace both together)
-- **Database tables and access rules:** `supabase/schema.sql` (letters), then `supabase/expenses.sql` (expenses) and `supabase/accounts.sql` (accounts vault). Run each once in the Supabase SQL Editor.
+- **Database tables and access rules:** `supabase/schema.sql` (letters), then `supabase/expenses.sql` (expenses), `supabase/accounts.sql` (accounts vault) and `supabase/projects.sql` (projects). Run each once in the Supabase SQL Editor.
 - **Expenses:** `app/expenses.tsx`, `app/expense-form.tsx`, `lib/expenses.ts`. Categories are in `lib/expenses.ts`.
-- **Accounts vault:** `app/accounts.tsx`, `app/account-form.tsx`, `lib/vault.ts`. Encrypted in the browser with the vault password; the database holds only sealed text. If both the vault password and the recovery code are lost, the accounts cannot be recovered by anyone.
+- **Projects:** `app/projects.tsx`, `app/project-form.tsx`, `lib/projects.ts`. A project shows every login that has its name in Accounts, plus the ones attached by hand.
+- **Accounts vault:** `app/vault.tsx`, `app/accounts.tsx`, `app/account-form.tsx`, `lib/vault.ts`. Encrypted in the browser with the vault password; the database holds only sealed text. If both the vault password and the recovery code are lost, the accounts cannot be recovered by anyone.
 - **Reading screenshots:** `app/api/scan/route.ts` sends the picture to Google Gemini. It needs `GEMINI_API_KEY` in `.env.local` and in the host's environment variables (Vercel > Settings > Environment Variables).
 - **Sharing from GPay or PhonePe:** `app/manifest.ts` and `public/sw.js`. Works on Android after the live https site is installed from Chrome. iPhones do not support it; add the screenshot with the file button there.
 - **Look and drawings:** colours are at the top of `app/globals.css`. The drawings are in `public/art/`; replace a file to change one.

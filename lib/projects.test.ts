@@ -1,0 +1,40 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { daysAway, loginsOf, pending, phoneDigits, received, split, sum, unpaid, type Project } from "./projects.ts";
+
+const project = (p: Partial<Project>): Project =>
+  ({ id: "", rev: 1, name: "", client_name: "", client_phone: "", link: "", notes: "", status: "live", amount: 0, ends_on: null, payments: [], accounts: [], ...p });
+
+test("instalments always add up to the total", () => {
+  for (const [total, n] of [[50000, 3], [100.1, 2], [99999.99, 6], [5, 4]] as const) {
+    const parts = split(total, n, "2026-11-30");
+    assert.equal(parts.length, n);
+    assert.equal(sum(parts), total);
+  }
+  assert.deepEqual(split(50000, 3, "2027-01-31").map((p) => [p.amount, p.due_on]), [[16666, "2027-01-31"], [16666, "2027-02-28"], [16668, "2027-03-31"]]);
+});
+
+test("money received, left and next to come", () => {
+  const a = project({ name: "A", amount: 300.3, payments: [{ amount: 100.1, due_on: "2026-12-01", paid_on: "2026-12-02" }, { amount: 200.2, due_on: "2027-02-01", paid_on: null }] });
+  const b = project({ name: "B", amount: 50, payments: [{ amount: 20, due_on: "", paid_on: null }, { amount: 30, due_on: "2026-12-20", paid_on: null }] });
+  assert.equal(received(a), 100.1);
+  assert.equal(pending(a), 200.2);
+  assert.deepEqual(unpaid([a, b]).map((x) => [x.project.name, x.index]), [["B", 1], ["A", 1], ["B", 0]]);
+});
+
+test("days away", () => {
+  assert.equal(daysAway("2026-12-28", "2026-12-28"), "today");
+  assert.equal(daysAway("2027-01-01", "2026-12-31"), "in 1 day");
+  assert.equal(daysAway("2026-12-20", "2026-12-28"), "8 days late");
+});
+
+test("phone numbers", () => {
+  for (const s of ["98765 43210", "098765-43210", "+91 98765 43210"]) assert.equal(phoneDigits(s), "919876543210", s);
+  assert.equal(phoneDigits("+44 20 7946 0958"), "442079460958");
+  for (const s of ["", "12345", "call me", "98765432101234567"]) assert.equal(phoneDigits(s), undefined, s);
+});
+
+test("logins of a project", () => {
+  const list = [{ id: "1", project: " clinic app " }, { id: "2", project: "" }, { id: "3", project: "Shop" }];
+  assert.deepEqual(loginsOf({ name: "Clinic App", accounts: ["2", "gone"] }, list).map((a) => a.id), ["1", "2"]);
+});

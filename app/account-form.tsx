@@ -1,19 +1,20 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { message } from "../lib/client.ts";
+import { message, supabase } from "../lib/client.ts";
 import { SERVICES, strongPassword, webLink, type Account } from "../lib/vault.ts";
-import type { Saved } from "./accounts";
+import type { Saved } from "./vault";
 
 const VIA = ["Email and password", "Google", "GitHub", "Phone number", "Other"];
 const unique = (l: string[]) => [...new Set(l.filter(Boolean))].sort();
 
-export default function AccountForm({ old, list, close, save }: { old?: Saved; list: Saved[]; close: () => void; save: (a: Account) => Promise<void> }) {
+export default function AccountForm({ old, project = "", list, close, save }: { old?: Saved; project?: string; list: Saved[]; close: () => void; save: (a: Account) => Promise<void> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [f, setF] = useState<Account>(() => {
-    if (!old) return { service: "", email: "", via: VIA[0], password: "", project: "", url: "", notes: "", keys: [] };
+    if (!old) return { service: "", email: "", via: VIA[0], password: "", project, url: "", notes: "", keys: [] };
     const { id, rev, ...rest } = old;
     return rest;
   });
+  const [projects, setProjects] = useState<string[]>([]); // suggestions, so the name matches the one in Projects
   const [shown, setShown] = useState(false);
   const [changed, setChanged] = useState(false);
   const [error, setError] = useState("");
@@ -21,6 +22,7 @@ export default function AccountForm({ old, list, close, save }: { old?: Saved; l
   useEffect(() => {
     dialog.current?.showModal();
     dialog.current?.querySelector("input")?.focus();
+    supabase.from("projects").select("name").then(({ data }) => setProjects((data ?? []).map((p) => p.name)));
   }, []);
 
   const set = (change: Partial<Account>) => { setF((now) => ({ ...now, ...change })); setChanged(true); setError(""); };
@@ -71,7 +73,7 @@ export default function AccountForm({ old, list, close, save }: { old?: Saved; l
         <label>Link (optional)<input value={f.url} maxLength={500} inputMode="url" autoCapitalize="none" placeholder={SERVICES[service] ?? "https://"} onChange={(e) => set({ url: e.target.value })} /></label>
         <label>Notes (optional)<textarea className="secret" rows={2} value={f.notes} maxLength={5000} onChange={(e) => set({ notes: e.target.value })} /></label>
         <datalist id="services">{unique([...Object.keys(SERVICES), ...list.map((a) => a.service)]).map((v) => <option key={v} value={v} />)}</datalist>
-        <datalist id="projects">{unique(list.map((a) => a.project)).map((v) => <option key={v} value={v} />)}</datalist>
+        <datalist id="projects">{unique([...projects, ...list.map((a) => a.project)]).map((v) => <option key={v} value={v} />)}</datalist>
         <datalist id="emails">{unique(list.map((a) => a.email)).map((v) => <option key={v} value={v} />)}</datalist>
         {twin && <p className="notice warn" role="status">You already have {twin.service} with this email. Save only if this is a different one.</p>}
         {error && <p className="notice bad" role="alert">{error}</p>}
