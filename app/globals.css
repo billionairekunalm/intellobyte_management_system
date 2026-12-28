@@ -172,6 +172,12 @@ textarea { font: 17px/1.45 Tinos, serif; resize: vertical; margin: 10px 0; }
 .project header { display: flex; justify-content: space-between; align-items: start; gap: 12px; min-height: 88px; padding: 16px 18px; border-radius: 20px; overflow-wrap: anywhere; }
 .project header h2 { font-size: 25px; }
 .project header p { font-weight: 500; }
+.by { margin-top: 3px; }
+.receive { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.receive .primary, .receive .notice { grid-column: 1 / -1; }
+.tools .dark { background: var(--ink); color: #fff; min-height: 50px; }
+.more input { background: #fff; }
+.hello > div > button:not(.primary) { background: #f4ead7; }
 .status { flex: none; padding: 5px 13px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 14.5px; font-weight: 600; }
 .worth { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; font-variant-numeric: tabular-nums; }
 .worth > b { font-size: 31px; font-weight: 800; letter-spacing: -.025em; line-height: 1.1; }

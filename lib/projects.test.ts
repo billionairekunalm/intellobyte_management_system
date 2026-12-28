@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daysAway, loginsOf, pending, phoneDigits, received, split, sum, unpaid, type Project } from "./projects.ts";
+import { daysAway, loginsOf, pending, phoneDigits, received, schedule, split, sum, unpaid, type Project } from "./projects.ts";
 
 const project = (p: Partial<Project>): Project =>
-  ({ id: "", rev: 1, name: "", client_name: "", client_phone: "", link: "", notes: "", status: "live", amount: 0, ends_on: null, payments: [], accounts: [], ...p });
+  ({ id: "", rev: 1, name: "", handled_by: "", finished_on: null, plan: "parts", client_name: "", client_phone: "", link: "", notes: "", status: "live", amount: 0, ends_on: null, payments: [], accounts: [], ...p });
 
 test("instalments always add up to the total", () => {
   for (const [total, n] of [[50000, 3], [100.1, 2], [99999.99, 6], [5, 4]] as const) {
@@ -20,6 +20,14 @@ test("money received, left and next to come", () => {
   assert.equal(received(a), 100.1);
   assert.equal(pending(a), 200.2);
   assert.deepEqual(unpaid([a, b]).map((x) => [x.project.name, x.index]), [["B", 1], ["A", 1], ["B", 0]]);
+});
+
+test("a client who pays whenever they can", () => {
+  const p = project({ name: "C", plan: "open", amount: 1000, payments: [{ amount: 250.5, due_on: "", paid_on: "2026-12-01" }] });
+  assert.equal(pending(p), 749.5);
+  assert.deepEqual(schedule(p).map((x) => [x.amount, x.paid_on]), [[250.5, "2026-12-01"], [749.5, null]]);
+  assert.deepEqual(unpaid([p]).map((x) => x.payment.amount), [749.5]);
+  assert.equal(schedule({ ...p, amount: 250.5 }).length, 1); // all received, nothing left to show
 });
 
 test("days away", () => {

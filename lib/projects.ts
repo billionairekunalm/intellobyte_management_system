@@ -2,13 +2,16 @@ import { addMonths } from "./letter.ts";
 
 export type Payment = { amount: number; due_on: string; paid_on: string | null }; // dates are yyyy-mm-dd, due_on may be ""
 export const STATUS = { live: "Live", paused: "Paused", done: "Finished" };
+export const PLANS = { full: "Full payment", parts: "Fixed instalments", open: "Whenever they pay" };
 export type Project = {
   id: string; rev: number;
-  name: string; client_name: string; client_phone: string; link: string; notes: string;
+  name: string; handled_by: string; client_name: string; client_phone: string; link: string; notes: string;
   status: keyof typeof STATUS;
   amount: number;
   ends_on: string | null;
-  payments: Payment[]; // one entry means a single full payment
+  finished_on: string | null;
+  plan: keyof typeof PLANS;
+  payments: Payment[]; // "full" has one entry, "parts" has them all, "open" has only what has been received
   accounts: string[];
 };
 
@@ -25,9 +28,13 @@ export function split(total: number, parts: number, first: string): Payment[] {
   }));
 }
 
+/** The payments to show. When the client pays whenever they can, the rest is one more entry without a date. */
+export const schedule = (p: Pick<Project, "plan" | "amount" | "payments">): Payment[] =>
+  p.plan === "open" && pending(p) > 0 ? [...p.payments, { amount: pending(p), due_on: "", paid_on: null }] : p.payments;
+
 /** Every unpaid payment, soonest first. Ones without a date come last. */
 export const unpaid = (projects: Project[]) =>
-  projects.flatMap((project) => project.payments.map((payment, index) => ({ project, payment, index })).filter((x) => !x.payment.paid_on))
+  projects.flatMap((project) => schedule(project).map((payment, index) => ({ project, payment, index })).filter((x) => !x.payment.paid_on))
     .sort((a, b) => (a.payment.due_on || "9999").localeCompare(b.payment.due_on || "9999"));
 
 export function daysAway(date: string, today: string): string {
