@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daysAway, loginsOf, pending, phoneDigits, received, schedule, split, sum, unpaid, type Project } from "./projects.ts";
+import { daysAway, loginsOf, pending, phoneDigits, groupOf, overdue, received, schedule, split, sum, unpaid, type Project } from "./projects.ts";
 
 const project = (p: Partial<Project>): Project =>
   ({ id: "", rev: 1, name: "", handled_by: "", finished_on: null, plan: "parts", client_name: "", client_phone: "", link: "", notes: "", status: "live", amount: 0, ends_on: null, payments: [], accounts: [], ...p });
@@ -28,6 +28,18 @@ test("a client who pays whenever they can", () => {
   assert.deepEqual(schedule(p).map((x) => [x.amount, x.paid_on]), [[250.5, "2026-12-01"], [749.5, null]]);
   assert.deepEqual(unpaid([p]).map((x) => x.payment.amount), [749.5]);
   assert.equal(schedule({ ...p, amount: 250.5 }).length, 1); // all received, nothing left to show
+});
+
+test("projects are grouped by where the money stands", () => {
+  const pay = (due_on: string, paid_on: string | null = null) => ({ amount: 50, due_on, paid_on });
+  const p = (amount: number, payments: ReturnType<typeof pay>[]) => project({ name: "G", amount, payments });
+  const day = "2026-12-28";
+  assert.equal(groupOf(p(100, [pay("2026-12-27"), pay("2027-01-27")]), day), "late");
+  assert.equal(overdue(p(100, [pay("2026-12-26"), pay("2026-12-27")]), day), 100);
+  assert.equal(groupOf(p(100, [pay("2026-12-01", "2026-12-20"), pay("2026-12-28")]), day), "waiting"); // due today is not late
+  assert.equal(groupOf(p(100, []), day), "waiting"); // pays whenever they can
+  assert.equal(groupOf(p(100, [pay("2026-12-01", "2026-12-01"), pay("", "2026-12-02")]), day), "paid");
+  assert.equal(groupOf(p(0, []), day), "none");
 });
 
 test("days away", () => {

@@ -3,10 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import { message, supabase } from "../lib/client.ts";
 import { parseAmount, rupees } from "../lib/expenses.ts";
 import { longDate, today } from "../lib/letter.ts";
-import { byName, daysAway, loginsOf, pending, phoneDigits, received, schedule, STATUS, sum, unpaid, type Payment, type Project } from "../lib/projects.ts";
+import { byName, daysAway, GROUPS, groupOf, loginsOf, overdue, pending, phoneDigits, received, schedule, STATUS, sum, unpaid, type Payment, type Project } from "../lib/projects.ts";
 import { webLink } from "../lib/vault.ts";
 import AccountForm from "./account-form";
-import { COLOURS } from "./date-tile";
 import { Art, Icon } from "./icons";
 import ProjectForm, { type Draft } from "./project-form";
 import { copyText, Login, UnlockForm, type Note, type Saved, type Vault } from "./vault";
@@ -28,6 +27,7 @@ export default function Projects({ vault, go }: { vault: Vault; go: (tab: "accou
   const [shown, setShown] = useState<string>(); // the project whose details are open
   const [status, setStatus] = useState<Project["status"] | "">("live");
   const [query, setQuery] = useState("");
+  const [person, setPerson] = useState("");
   const [note, setNote] = useState<Note>();
   const [busy, setBusy] = useState(false);
   const fail = (e: unknown) => setNote({ text: message(e), bad: true });
@@ -90,7 +90,7 @@ export default function Projects({ vault, go }: { vault: Vault; go: (tab: "accou
   const forms = (
     <>
       {open?.form === "project" && <ProjectForm old={open.old} status={open.status} people={projects.map((p) => p.handled_by).filter(Boolean)} close={() => setOpen(undefined)}
-        save={async (p) => { await save(p, open.old); setOpen(undefined); if (!open.old) { setStatus(p.status); setQuery(""); } setNote({ text: `${p.name} is saved.` }); }} />}
+        save={async (p) => { await save(p, open.old); setOpen(undefined); if (!open.old) { setStatus(p.status); setQuery(""); setPerson(""); } setNote({ text: `${p.name} is saved.` }); }} />}
       {open?.form === "login" && <AccountForm old={open.old} project={open.project.name} list={vault.list} close={() => setOpen(undefined)}
         save={async (a) => { await vault.save(a, open.old); setOpen(undefined); setNote({ text: `${a.service} is saved.` }); }} />}
       {open?.form === "attach" && <Attach project={open.project} list={vault.list} close={() => setOpen(undefined)}
@@ -104,9 +104,15 @@ export default function Projects({ vault, go }: { vault: Vault; go: (tab: "accou
     </section>
   );
 
-  const all = sum(projects), got = sum(projects.map((p) => ({ amount: received(p) }))), left = sum(projects.map((p) => ({ amount: pending(p) }))), next = unpaid(projects).slice(0, 4);
+  const day = today(), total = (of: (p: Project) => number, from = projects) => sum(from.map((p) => ({ amount: of(p) })));
+  const all = sum(projects), got = total(received), left = total(pending), late = total((p) => overdue(p, day));
+  const money = [["paid", "Received", got], ["late", "Late", late], ["due", "Upcoming", left - late]] as const;
+  const people = [...new Set(projects.map((p) => p.handled_by).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   const q = query.trim().toLowerCase();
-  const list = projects.filter((p) => (q ? `${p.name} ${p.handled_by} ${p.client_name} ${p.client_phone}`.toLowerCase().includes(q) : !status || p.status === status));
+  const list = projects.filter((p) => (!person || p.handled_by === person) && (q ? `${p.name} ${p.handled_by} ${p.client_name} ${p.client_phone}`.toLowerCase().includes(q) : !status || p.status === status));
+  const soonest = unpaid(list).map((x) => x.project.id); // the next payment decides the order inside a group
+  const place = (p: Project) => (soonest.indexOf(p.id) + 1 || Infinity);
+  const groups = (Object.keys(GROUPS) as (keyof typeof GROUPS)[]).map((g) => [g, list.filter((p) => groupOf(p, day) === g).sort((a, b) => place(a) - place(b) || 0)] as const).filter(([, items]) => items.length);
 
   return (
     <div className="stack">
@@ -115,18 +121,12 @@ export default function Projects({ vault, go }: { vault: Vault; go: (tab: "accou
         <div className="figure">
           <p>Total revenue</p>
           <p className="huge" style={{ "--n": rupees(all).length } as React.CSSProperties}>{rupees(all)}</p>
-          <dl className="split"><div><dt>Received</dt><dd>{rupees(got)}</dd></div><div><dt>Still to receive</dt><dd>{rupees(left)}</dd></div></dl>
+          <p>from {projects.length} project{projects.length === 1 ? "" : "s"}</p>
         </div>
-        <div className="next">
-          <h2>{next.length ? "Next payments" : "Every payment is in"}</h2>
-          <ul>
-            {next.map(({ project, payment, index }) => (
-              <li key={project.id + index}>
-                <span><b>{project.name}</b><small>{payment.due_on ? `${longDate(payment.due_on).replace(/ (\w{3})\w* /, " $1 ")}, ${daysAway(payment.due_on, today())}` : "No date"}</small></span>
-                <b className="sum">{rupees(payment.amount)}</b>
-              </li>
-            ))}
-          </ul>
+        <div className="flow">
+          <h2>{left > 0 ? <><span>{Math.floor((got / all) * 100)}% received</span><span>{rupees(left)} still to receive</span></> : all > 0 ? "Every payment is in" : "No amounts added yet"}</h2>
+          <div className="parts" aria-hidden="true">{money.map(([k, label, n]) => n > 0 && <i key={k} className={k} style={{ flexGrow: n }} title={`${label} ${rupees(n)}`} />)}</div>
+          <dl>{money.map(([k, label, n]) => <div key={k}><dt><i className={k} />{label}</dt><dd>{rupees(n)}</dd></div>)}</dl>
         </div>
         <Art name="projects" />
       </section>
@@ -138,56 +138,83 @@ export default function Projects({ vault, go }: { vault: Vault; go: (tab: "accou
           ))}
         </div>
         <label><span className="sr">Search projects</span><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search project, client or person" /></label>
+        {people.length > 0 && (
+          <label className="who"><span className="sr">Handled by</span>
+            <select value={person} onChange={(e) => setPerson(e.target.value)}><option value="">Handled by anyone</option>{people.map((x) => <option key={x} value={x}>{x}</option>)}</select>
+          </label>
+        )}
         {status === "done" && !q && <button className="dark" onClick={() => add("done")}>Add a finished project</button>}
       </div>
-      <div className="projects">
-        {list.map((p) => (
-          <ProjectCard key={p.id} p={p} colour={COLOURS.filter((c) => c !== "teal")[projects.indexOf(p) % 4]} open={shown === p.id} busy={busy} vault={vault}
-            toggle={() => setShown(shown === p.id ? undefined : p.id)} pay={(i) => pay(p, i)} receive={(amount, date) => receive(p, amount, date)} finish={() => finish(p)} remove={() => remove(p)} edit={() => { setNote(undefined); setOpen({ form: "project", old: p }); }}
-            addLogin={(old) => { setNote(undefined); setOpen({ form: "login", project: p, old }); }} attach={() => setOpen({ form: "attach", project: p })}
-            copy={async (text, what) => setNote(await copyText(text, what))} go={go} />
-        ))}
-      </div>
-      {!list.length && <div className="empty"><Art name="empty" /><p>{q ? "No projects match this search." : `No ${status ? STATUS[status].toLowerCase() : ""} projects.`}</p></div>}
+      {(q || person) && list.length > 0 && <p className="tally"><b>{person || "Found"}</b>: {list.length} project{list.length === 1 ? "" : "s"}, {rupees(sum(list))} in total, <b>{rupees(total(pending, list))} still to receive</b></p>}
+      {groups.map(([g, items]) => {
+        const n = g === "late" ? total((p) => overdue(p, day), items) : g === "waiting" ? total(pending, items) : g === "paid" ? sum(items) : 0;
+        return (
+          <section key={g} className={`money-group ${g}`}>
+            <div className="head"><h2>{GROUPS[g]} <span>{items.length}</span></h2>{n > 0 && <b>{rupees(n)}</b>}</div>
+            {items.map((p) => (
+              <ProjectRow key={p.id} p={p} open={shown === p.id} busy={busy} vault={vault}
+                toggle={() => setShown(shown === p.id ? undefined : p.id)} pay={(i) => pay(p, i)} receive={(amount, date) => receive(p, amount, date)} finish={() => finish(p)} remove={() => remove(p)} edit={() => { setNote(undefined); setOpen({ form: "project", old: p }); }}
+                addLogin={(old) => { setNote(undefined); setOpen({ form: "login", project: p, old }); }} attach={() => setOpen({ form: "attach", project: p })}
+                copy={async (text, what) => setNote(await copyText(text, what))} go={go} />
+            ))}
+          </section>
+        );
+      })}
+      {!list.length && <div className="empty"><Art name="empty" /><p>{q || person ? "No projects match." : `No ${status ? STATUS[status].toLowerCase() : ""} projects.`}</p></div>}
       {forms}
     </div>
   );
 }
 
+/** 5 Dec, or 5 Jan 2027 when it is not this year. */
+const short = (date: string) => longDate(date).replace(/ (\w{3})\w* /, " $1 ").replace(` ${today().slice(0, 4)}`, "");
 const state = (x: Payment) => (x.paid_on ? "paid" : x.due_on && x.due_on < today() ? "late" : "due");
 
-function ProjectCard({ p, colour, open, busy, vault, toggle, pay, receive, finish, edit, remove, addLogin, attach, copy, go }: {
-  p: Project; colour: string; open: boolean; busy: boolean; vault: Vault; toggle: () => void; pay: (index: number) => void; receive: (amount: number, date: string) => Promise<boolean>; finish: () => void; edit: () => void; remove: () => void;
+function ProjectRow({ p, open, busy, vault, toggle, pay, receive, finish, edit, remove, addLogin, attach, copy, go }: {
+  p: Project; open: boolean; busy: boolean; vault: Vault; toggle: () => void; pay: (index: number) => void; receive: (amount: number, date: string) => Promise<boolean>; finish: () => void; edit: () => void; remove: () => void;
   addLogin: (old?: Saved) => void; attach: () => void; copy: (text: string, what: string) => void; go: (tab: "accounts") => void;
 }) {
-  const phone = phoneDigits(p.client_phone), link = webLink(p.link), logins = loginsOf(p, vault.list);
-  const late = p.status !== "done" && p.ends_on && p.ends_on < today();
+  const row = useRef<HTMLElement>(null);
+  const day = today(), phone = phoneDigits(p.client_phone), link = webLink(p.link), logins = loginsOf(p, vault.list);
+  const left = pending(p), next = unpaid([p])[0]?.payment, due = next?.due_on, late = overdue(p, day);
+  const last = p.payments.map((x) => x.paid_on ?? "").sort().at(-1);
+  useEffect(() => { if (open) row.current?.scrollIntoView({ block: "nearest" }); }, []); // a payment can move an open project to another group
   return (
-    <article className={open ? "project open" : "project"}>
-      <header className={colour}>
-        <div><h2>{p.name}</h2>{p.client_name && <p>{p.client_name}</p>}{p.handled_by && <p className="by">Handled by {p.handled_by}</p>}</div>
-        <span className="status">{STATUS[p.status]}</span>
-      </header>
-      {p.amount > 0 && (
-        <div className="worth">
-          <b>{rupees(p.amount)}</b>
-          <span>{pending(p) > 0 ? <>{rupees(pending(p))} left</> : "Fully paid"}</span>
-          <div className="parts" role="img" aria-label={`${rupees(received(p))} received of ${rupees(p.amount)}`}>
-            {schedule(p).map((x, i) => <i key={i} className={state(x)} style={{ flexGrow: x.amount }} />)}
-          </div>
+    <article ref={row} className={open ? "project open" : "project"}>
+      <div className="row">
+        <div className="name">
+          <h3><button aria-expanded={open} aria-label={`${open ? "Close" : "Open"} ${p.name}`} onClick={toggle}>{p.name}</button>{p.status !== "live" && <em>{STATUS[p.status]}</em>}</h3>
+          <small>{[p.client_name, p.handled_by && `${p.client_name ? "handled" : "Handled"} by ${p.handled_by}`].filter(Boolean).join(", ") || "No client name"}</small>
         </div>
-      )}
-      {p.status === "done" ? p.finished_on && <p className="ends">Finished on <b>{longDate(p.finished_on)}</b></p>
-        : p.ends_on && <p className={late ? "ends late" : "ends"}>Ends around <b>{longDate(p.ends_on)}</b>, {daysAway(p.ends_on, today())}</p>}
-      <div className="actions">
-        {phone && <a href={`tel:+${phone}`} aria-label={`Call ${p.client_name || "the client"}`}>Call</a>}
-        {phone && <a href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer">WhatsApp</a>}
-        {link && <a href={link} target="_blank" rel="noreferrer">Open site</a>}
-        <button className="dark" aria-expanded={open} aria-label={`${open ? "Close" : "Open"} ${p.name}`} onClick={toggle}>{open ? "Close" : "Payments and logins"}</button>
+        {p.amount > 0 && (
+          <>
+            <div className="paidbar">
+              <div className="parts" aria-hidden="true">{schedule(p).map((x, i) => <i key={i} className={state(x)} style={{ flexGrow: x.amount }} title={`${rupees(x.amount)} ${x.paid_on ? `paid on ${short(x.paid_on)}` : x.due_on ? `due ${short(x.due_on)}` : "still to come"}`} />)}</div>
+              <small>{received(p) ? `${rupees(received(p))} received, ${Math.floor((received(p) / p.amount) * 100)}%` : "Nothing received yet"}</small>
+            </div>
+            <div className="left"><b>{left > 0 ? rupees(left) : rupees(p.amount)}</b><small>{left > 0 ? `left of ${rupees(p.amount)}` : "all received"}</small></div>
+            <div className={late ? "due late" : "due"}>
+              {next ? <><b>{due ? (due === day ? "Due today" : daysAway(due, day).replace(/^in /, "Due in ")) : "Any time"}</b><small>{due ? `${late > next.amount ? `${rupees(late)} since` : `${rupees(next.amount)} on`} ${short(due)}` : "No fixed date"}</small></>
+                : <><b>Paid</b><small>{last && `on ${short(last)}`}</small></>}
+            </div>
+          </>
+        )}
+        <div className={p.status !== "done" && p.ends_on && p.ends_on < day ? "ends late" : "ends"}>
+          {p.status === "done" ? <><b>{p.finished_on ? short(p.finished_on) : "Finished"}</b><small>{p.finished_on ? "Finished" : "No date added"}</small></>
+            : p.ends_on ? <><b>{short(p.ends_on)}</b><small>{p.ends_on < day ? "End date passed" : `Ends ${daysAway(p.ends_on, day)}`}</small></> : <small>No end date</small>}
+        </div>
+        <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </div>
       {open && (
         <div className="more">
           <section>
+            {(phone || link) && (
+              <div className="actions">
+                {phone && <a className="dark" href={`tel:+${phone}`} aria-label={`Call ${p.client_name || "the client"}`}>Call</a>}
+                {phone && <a className="dark" href={`https://wa.me/${phone}`} target="_blank" rel="noreferrer">WhatsApp</a>}
+                {link && <a className="dark" href={link} target="_blank" rel="noreferrer">Open site</a>}
+              </div>
+            )}
             <h2>Payments</h2>
             {!p.amount ? <p className="hint">No amount added yet. Press Edit project to add it.</p> : p.plan === "open" && <Receive left={pending(p)} busy={busy} receive={receive} />}
             <ul className="entries">

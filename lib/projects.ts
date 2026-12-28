@@ -37,6 +37,15 @@ export const unpaid = (projects: Project[]) =>
   projects.flatMap((project) => schedule(project).map((payment, index) => ({ project, payment, index })).filter((x) => !x.payment.paid_on))
     .sort((a, b) => (a.payment.due_on || "9999").localeCompare(b.payment.due_on || "9999"));
 
+/** Money that should already have come. */
+export const overdue = (p: Pick<Project, "payments">, today: string) => sum(p.payments.filter((x) => !x.paid_on && x.due_on && x.due_on < today));
+
+/** Where a project stands on money. The page shows them in this order, so what needs a call is on top. */
+export const GROUPS = { late: "Payment late", waiting: "Waiting for payment", paid: "Fully paid", none: "No amount added" };
+export function groupOf(p: Pick<Project, "amount" | "payments">, today: string): keyof typeof GROUPS {
+  return !p.amount ? "none" : overdue(p, today) ? "late" : pending(p) > 0 ? "waiting" : "paid";
+}
+
 export function daysAway(date: string, today: string): string {
   const n = Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000), days = `${Math.abs(n)} day${Math.abs(n) === 1 ? "" : "s"}`;
   return n === 0 ? "today" : n > 0 ? `in ${days}` : `${days} late`;

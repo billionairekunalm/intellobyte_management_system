@@ -159,41 +159,65 @@ textarea { font: 17px/1.45 Tinos, serif; resize: vertical; margin: 10px 0; }
 /* projects */
 .hero.teal .primary { background: #fff; color: var(--ink); }
 .hero.teal .primary:hover { background: #e4f3ee; }
-.split { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 10px 0 0; }
-.split dd { margin: 0; font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.next { align-self: center; min-width: 0; display: grid; gap: 8px; }
-.next ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
-.next li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 17px; background: #ffffff24; line-height: 1.3; }
-.next li span { min-width: 0; overflow-wrap: anywhere; }
+.flow { align-self: center; min-width: 0; display: grid; gap: 14px; padding: 20px 22px; border-radius: 22px; background: var(--card); color: var(--ink); }
+.flow h2 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; }
+.flow .parts { height: 34px; margin: 0; }
+.flow .parts i { border-radius: 9px; }
+.flow dl { margin: 0; display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 10px 14px; font-variant-numeric: tabular-nums; }
+.flow dt { display: flex; align-items: center; gap: 7px; font-size: 14.5px; color: var(--soft); }
+.flow dt i { width: 13px; height: 13px; border-radius: 4px; background: #dccba6; }
+.flow dd { margin: 0; font-size: 20px; font-weight: 800; }
 .tools { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
 .tools label { flex: 1; min-width: 220px; }
 .switch button { font-variant-numeric: tabular-nums; }
-.projects:not(button) { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 20px; align-items: start; }
-.project { background: var(--card); border-radius: var(--round); padding: 10px 10px 18px; display: grid; gap: 15px; min-width: 0; }
-.project > :not(header) { margin: 0 12px; }
-.project header { display: flex; justify-content: space-between; align-items: start; gap: 12px; min-height: 88px; padding: 16px 18px; border-radius: 20px; overflow-wrap: anywhere; }
-.project header h2 { font-size: 25px; }
-.project header p { font-weight: 500; }
-.by { margin-top: 3px; }
+.tools .who { flex: 0 1 210px; min-width: 150px; }
+.tally { padding: 0 6px; font-size: 17px; }
+/* projects sorted by where the money stands. Colour always means the same: coral late, sun waiting, green paid */
+.money-group { container-type: inline-size; border-radius: var(--round); padding: 8px; background: #e9dbbd; }
+.money-group.late { background: var(--coral); } .money-group.waiting { background: var(--sun); } .money-group.paid { background: #9fdcb9; }
+.money-group > .head { padding: 9px 16px 13px; flex-wrap: wrap; gap: 2px 14px; }
+.money-group > .head h2 span { margin-left: 5px; padding: 2px 10px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 15px; }
+.money-group > .head b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.project { background: var(--card); scroll-margin: 90px 0; }
+.project + .project { border-top: 1.5px solid var(--line); }
+.project:nth-child(2) { border-radius: 21px 21px 0 0; } .project:last-child { border-radius: 0 0 21px 21px; } .project:nth-child(2):last-child { border-radius: 21px; }
+.row { position: relative; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.15fr) 124px 158px 118px 22px; gap: 6px 22px; align-items: center; padding: 15px 18px; font-variant-numeric: tabular-nums; }
+.row > * { min-width: 0; }
+.row:hover { background: #fbf3e4; border-radius: inherit; }
+.row b { display: block; font-size: 17px; line-height: 1.3; white-space: nowrap; }
+.row small { line-height: 1.35; }
+.row h3 { margin: 0; font-size: 18.5px; line-height: 1.25; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.row h3 button { display: inline; padding: 0; min-height: 0; border-radius: 6px; font-weight: 700; text-align: left; }
+.row h3 button::after { content: ""; position: absolute; inset: 0; } /* the whole row opens it */
+.row h3 em { margin-left: 8px; padding: 2px 9px; border-radius: 99px; background: #eadcc0; font-style: normal; font-size: 13.5px; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
+.row .paidbar { position: relative; z-index: 1; pointer-events: none; }
+.row .paidbar i { pointer-events: auto; }
+.row .left b { font-size: 20px; font-weight: 800; }
+.row .late b, .row .late small { color: var(--bad); }
+.row .ends { grid-column-end: -2; }
+.row .icon { transition: rotate .15s; } .open .row .icon { rotate: 180deg; }
+@container (max-width: 860px) {
+  .row { grid-template-columns: minmax(0, 1fr) auto; gap: 11px 14px; padding: 16px 14px; }
+  .row .left { grid-area: 1 / 2; text-align: right; }
+  .row .paidbar { grid-column: 1 / -1; }
+  .row .ends { grid-column-end: auto; }
+  .row .ends { text-align: right; }
+  .row > .icon { display: none; }
+  .none .row .ends { grid-area: 1 / 2; }
+}
 .receive { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .receive .primary, .receive .notice { grid-column: 1 / -1; }
 .tools .dark { background: var(--ink); color: #fff; min-height: 50px; }
 .more input { background: #fff; }
 .hello > div > button:not(.primary) { background: #f4ead7; }
-.status { flex: none; padding: 5px 13px; border-radius: 99px; background: var(--ink); color: #fff; font-size: 14.5px; font-weight: 600; }
-.worth { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; font-variant-numeric: tabular-nums; }
-.worth > b { font-size: 31px; font-weight: 800; letter-spacing: -.025em; line-height: 1.1; }
-.worth > span { font-weight: 600; }
 /* one block for each instalment, as wide as its share of the money */
-.parts { flex-basis: 100%; display: flex; gap: 4px; height: 18px; margin-top: 5px; }
-.parts i { flex-basis: 0; min-width: 9px; border-radius: 6px; background: #eadcc0; }
-.parts .paid, .dot.paid { background: var(--teal); }
-.parts .late, .dot.late { background: var(--coral); }
-.ends { color: var(--soft); } .ends b { color: var(--ink); } .ends.late, .ends.late b { color: var(--bad); }
+.parts { flex-basis: 100%; display: flex; gap: 4px; height: 16px; margin: 0 0 5px; }
+.parts i { flex-basis: 0; min-width: 9px; border-radius: 5px; background: #dccba6; }
+.parts .paid, .flow .paid, .dot.paid { background: var(--teal); }
+.parts .late, .flow .late, .dot.late { background: var(--coral); }
 .actions .dark { background: var(--ink); color: #fff; }
 .actions .dark:hover { background: #35323f; }
-.project.open { grid-column: 1 / -1; }
-.more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 14px; }
+.more { padding: 4px 12px 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr)); gap: 14px; }
 .more > section { display: grid; gap: 14px; align-content: start; min-width: 0; padding: 20px; border-radius: 20px; background: var(--paper); }
 .more .entries li { grid-template-columns: auto minmax(0, 1fr) auto; }
 .more .entries .actions { grid-column: auto; }
@@ -288,6 +312,7 @@ dialog form { display: grid; gap: 16px; }
 @media (max-width: 1180px) {
   .hero { grid-template-columns: minmax(200px, 280px) minmax(0, 1fr); }
   .hero .art { display: none; }
+  .tools .who { flex: 1; }
   .desk, .split { grid-template-columns: minmax(0, 1fr); }
   .preview { position: static; }
   .five { grid-template-columns: 1fr 1fr; }
@@ -313,14 +338,14 @@ dialog form { display: grid; gap: 16px; }
   .hero .bars { height: 180px; }
   .hero .primary { min-height: 48px; padding: 10px 18px 10px 14px; }
   .bars { gap: 7px; height: 200px; }
+  .flow { padding: 17px 16px; }
+  .flow h2 { font-size: 18px; }
   .payers { grid-template-columns: 1fr 1fr; gap: 10px; }
   .payers li { padding: 15px 16px; }
   .payers li:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .entries small.sum { grid-column: 2 / -1; text-align: left; }
   .part { grid-template-columns: 1fr 1fr; padding-bottom: 10px; border-bottom: 1.5px solid var(--line); }
   .part > button { justify-self: end; }
-  .projects:not(button) { gap: 14px; }
-  .project > :not(header) { margin: 0 8px; }
   .more > section { padding: 16px 14px; }
   .hello { grid-template-columns: minmax(0, 1fr); padding: 20px 14px 14px; gap: 6px; min-height: 0; }
   .hello .art { order: -1; width: 200px; margin-bottom: -26px; }
