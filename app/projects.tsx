@@ -104,7 +104,7 @@ export default function Projects({ vault, go }: { vault: Vault; go: (tab: "accou
     </section>
   );
 
-  const all = sum(projects), got = sum(projects.map((p) => ({ amount: received(p) }))), next = unpaid(projects).slice(0, 4);
+  const all = sum(projects), got = sum(projects.map((p) => ({ amount: received(p) }))), left = sum(projects.map((p) => ({ amount: pending(p) }))), next = unpaid(projects).slice(0, 4);
   const q = query.trim().toLowerCase();
   const list = projects.filter((p) => (q ? `${p.name} ${p.handled_by} ${p.client_name} ${p.client_phone}`.toLowerCase().includes(q) : !status || p.status === status));
 
@@ -113,9 +113,9 @@ export default function Projects({ vault, go }: { vault: Vault; go: (tab: "accou
       <section className="hero teal">
         <div className="head"><h1>Projects</h1><button className="primary" onClick={() => add()}><Icon name="plus" />Add project</button></div>
         <div className="figure">
-          <p>Still to receive</p>
-          <p className="huge" style={{ "--n": rupees(sum(projects.map((p) => ({ amount: pending(p) })))).length } as React.CSSProperties}>{rupees(sum(projects.map((p) => ({ amount: pending(p) }))))}</p>
-          <p>Received <b>{rupees(got)}</b> of <b>{rupees(all)}</b></p>
+          <p>Total revenue</p>
+          <p className="huge" style={{ "--n": rupees(all).length } as React.CSSProperties}>{rupees(all)}</p>
+          <dl className="split"><div><dt>Received</dt><dd>{rupees(got)}</dd></div><div><dt>Still to receive</dt><dd>{rupees(left)}</dd></div></dl>
         </div>
         <div className="next">
           <h2>{next.length ? "Next payments" : "Every payment is in"}</h2>

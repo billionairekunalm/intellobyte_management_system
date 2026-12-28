@@ -159,6 +159,8 @@ textarea { font: 17px/1.45 Tinos, serif; resize: vertical; margin: 10px 0; }
 /* projects */
 .hero.teal .primary { background: #fff; color: var(--ink); }
 .hero.teal .primary:hover { background: #e4f3ee; }
+.split { display: flex; flex-wrap: wrap; gap: 8px 26px; margin: 10px 0 0; }
+.split dd { margin: 0; font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .next { align-self: center; min-width: 0; display: grid; gap: 8px; }
 .next ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; }
 .next li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 17px; background: #ffffff24; line-height: 1.3; }
