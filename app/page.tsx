@@ -3,13 +3,14 @@ import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import { loadRoles, message, supabase } from "../lib/client.ts";
 import type { Role } from "../lib/roles.ts";
+import Accounts from "./accounts";
 import Bulk from "./bulk";
 import Expenses from "./expenses";
 import Generator from "./generator";
 import History from "./history";
 import SignIn, { Brand } from "./sign-in";
 
-const TABS = { expenses: "Expenses", letter: "Create letter", upload: "Upload many", history: "Letter history" };
+const TABS = { expenses: "Expenses", accounts: "Accounts", letter: "Create letter", upload: "Upload many", history: "Letter history" };
 type Tab = keyof typeof TABS;
 
 export default function Page() {
@@ -71,6 +72,7 @@ export default function Page() {
           {/* Hidden, not unmounted: switching tabs must not lose a half-filled form. */}
           <div hidden={tab !== "letter"}><Generator roles={roles} refresh={refresh} /></div>
           <div hidden={tab !== "upload"}><Bulk roles={roles} /></div>
+          <div hidden={tab !== "accounts"}><Accounts /></div>
           {tab === "history" && <History />}
           {tab === "expenses" && <Expenses />}
         </main>

@@ -82,6 +82,24 @@ dialog form { display: grid; gap: 16px; }
 .shot { display: block; max-width: 100%; max-height: 260px; margin: auto; border: 1px solid var(--line); border-radius: 6px; }
 .money { font-weight: 700; font-size: 20px; }
 
+/* accounts */
+.vault { margin: auto; }
+.vault form { display: grid; gap: 16px; }
+.vault p { margin: 0; }
+.code { font: 700 20px/1.6 ui-monospace, Consolas, monospace; text-align: center; padding: 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--desk); }
+.group h2 { font-size: 16px; margin: 0; padding-bottom: 8px; border-bottom: 2px solid var(--navy); color: var(--navy); overflow-wrap: anywhere; }
+.group h2 small { display: inline; font-weight: 500; margin-left: 6px; }
+.group .entries li { grid-template-columns: minmax(0, 1fr) auto; }
+.details { grid-column: 1 / -1; padding: 14px 16px; background: var(--desk); border-radius: 6px; }
+.details dl { margin: 0 0 14px; display: grid; gap: 10px; }
+.details dl div { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; }
+.details dt { font-size: 13.5px; color: var(--soft); }
+.details dd { margin: 0; font: 14px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.keyrow { display: grid; grid-template-columns: 1fr 1.6fr auto; gap: 10px; align-items: end; }
+textarea.secret { margin: 0; }
+.secret { font: 15px/1.5 ui-monospace, Consolas, monospace; }
+.masked { -webkit-text-security: disc; }
+
 .drop { border: 2px dashed #8f9abb; border-radius: 8px; padding: 26px; text-align: center; justify-items: center; font-size: 15px; color: var(--ink); }
 .drop input { border: 0; width: auto; max-width: 100%; }
 .scroll { overflow-x: auto; }
@@ -110,5 +128,7 @@ td input { min-width: 140px; }
   .totals dd { font-size: 21px; }
   .entries li { grid-template-columns: minmax(0, 1fr) auto; }
   .entries .actions { grid-column: 1 / -1; }
+  .details dl div { grid-template-columns: minmax(0, 1fr) auto; }
+  .details dt { grid-column: 1 / -1; }
 }
-@media (max-width: 480px) { .two { grid-template-columns: minmax(0, 1fr); } .half { width: 100%; } }
+@media (max-width: 480px) { .keyrow { grid-template-columns: minmax(0, 1fr); } .two { grid-template-columns: minmax(0, 1fr); } .half { width: 100%; } }
