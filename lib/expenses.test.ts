@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filterExpenses, parseAmount, periods, rupees, total, type Expense, type Filters } from "./expenses.ts";
+import { bars, byCategory, filterExpenses, parseAmount, periods, rupees, total, type Expense, type Filters } from "./expenses.ts";
 import { cleanScan } from "./scan.ts";
 
 const e = (amount: number, spent_on: string, paid_by: string, personal_for: string | null = null, reason = "x", category = "Food"): Expense =>
@@ -38,4 +38,17 @@ test("screenshot answers", () => {
   assert.equal(cleanScan({ ...good, status: "failed" }, "2026-12-25").unpaid, true);
   for (const bad of [null, "x", {}, { amount: "500", date: "2026-02-31", category: "Yachts" }, { amount: -5, date: "2027-01-01" }])
     assert.deepEqual(cleanScan(bad, "2026-12-25"), { amount: undefined, spent_on: undefined, reason: undefined, category: undefined, unpaid: false });
+});
+
+test("chart columns", () => {
+  const list = [e(10, "2026-12-25", "a"), e(5, "2026-12-01", "a"), e(20, "2026-01-31", "b", null, "x", "Travel"), e(40, "2025-12-31", "a")];
+  const days = bars(list, "2026-12", "2026-12-28");
+  assert.equal(days.length, 31);
+  assert.deepEqual([days[0].sum, days[24].sum, days[1].sum], [5, 10, 0]);
+  assert.equal(bars(list, "2028-02", "2026-12-28").length, 29);
+  assert.deepEqual(bars(list, "2026", "2026-12-28").map((b) => b.sum), [20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 15]);
+  const recent = bars(list, "", "2026-02-10");
+  assert.deepEqual(recent.map((b) => b.label), ["Sep", "Oct", "Nov", "Dec", "Jan", "Feb"]);
+  assert.deepEqual(recent.map((b) => b.sum), [0, 0, 0, 40, 20, 0]);
+  assert.deepEqual(byCategory(list), [{ category: "Food", sum: 55 }, { category: "Travel", sum: 20 }]);
 });

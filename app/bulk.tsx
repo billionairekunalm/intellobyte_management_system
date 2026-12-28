@@ -4,6 +4,7 @@ import { parseCsv, toRows, type Row } from "../lib/bulk.ts";
 import { download, getKit, message, saveLetters } from "../lib/client.ts";
 import { addMonths, createPdf, fileName, layout, problems, stipendLine, today, withStipend, type Letter } from "../lib/letter.ts";
 import { findRole, type Role } from "../lib/roles.ts";
+import { Art } from "./icons";
 
 const SAMPLE =
   "Name,Email,Role,Start Date,End Date,Stipend\r\n" +
@@ -77,14 +78,14 @@ export default function Bulk({ roles }: { roles: Role[] }) {
   }
 
   return (
-    <section className="card wide">
+    <section className="card">
       <h1>Upload many students</h1>
       <p className="hint">
         Use an Excel or CSV file with Name and Email columns. Role, Start Date, End Date and Stipend are optional: blank cells use the choices below. For Stipend, write a monthly amount, Performance based or None.{" "}
         <button className="link" onClick={() => download("﻿" + SAMPLE, "students-sample.csv", "text/csv")}>Download a sample file</button>
       </p>
       <label className="drop" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); read(e.dataTransfer.files[0]); }}>
-        Choose a file or drop it here
+        <Art name="letters" /><b>Choose a file or drop it here</b>
         <input type="file" accept=".xlsx,.csv,.tsv,.txt" onChange={(e) => { read(e.target.files?.[0]); e.target.value = ""; }} />
       </label>
       <datalist id="all-roles">{roles.map((r) => <option key={r.title} value={r.title}>{r.department}</option>)}</datalist>

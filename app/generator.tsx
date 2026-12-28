@@ -89,7 +89,7 @@ export default function Generator({ roles, refresh }: { roles: Role[]; refresh: 
   return (
     <div className="desk">
       <form className="card" noValidate onSubmit={(e) => { e.preventDefault(); generate(); }}>
-        <h1>Create an internship letter</h1>
+        <h1>Create a letter</h1>
         <fieldset>
           <legend>Student</legend>
           <div className="two">

@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { message, supabase } from "../lib/client.ts";
 import { findAccounts, openVault, seal, SERVICES, setLocks, unseal, webLink, type Account, type GroupBy, type Locks } from "../lib/vault.ts";
 import AccountForm from "./account-form";
+import { COLOURS } from "./date-tile";
+import { Art, Icon } from "./icons";
 
 export type Saved = Account & { id: string; rev: number };
 type Note = { text: string; bad?: boolean };
@@ -141,10 +143,10 @@ export default function Accounts() {
   const alert = note && <p className={note.bad ? "notice bad" : "notice"} role={note.bad ? "alert" : "status"}>{note.text}</p>;
   const pass = (name: string, label: string, auto = "new-password") => <label>{label}<input name={name} type="password" autoComplete={auto} required /></label>;
 
-  if (locks === undefined) return <section className="card wide"><h1>Accounts</h1>{alert ?? <p className="hint">Loading…</p>}{note && <button className="link" onClick={start}>Try again</button>}</section>;
+  if (locks === undefined) return <section className="card"><h1>Accounts</h1>{alert ?? <p className="hint">Loading…</p>}{note && <button className="link" onClick={start}>Try again</button>}</section>;
 
   if (code) return (
-    <section className="card signin vault">
+    <section className="hello sun"><div className="vault">
       <h1>Save your recovery code</h1>
       <p>If you forget the vault password, this code is the only other way in. Nobody can reset it for you.</p>
       <p className="code">{code}</p>
@@ -152,11 +154,11 @@ export default function Accounts() {
       <p className="hint">Write it on paper or keep it somewhere safe outside this app. It is shown only now, and any older code has stopped working.</p>
       {alert}
       <button className="primary" onClick={() => { setCode(""); setNote({ text: "Your vault is ready." }); }}>I have saved the code</button>
-    </section>
+    </div><Art name="keys" /></section>
   );
 
   if (!locks) return (
-    <section className="card signin vault">
+    <section className="hello sun"><div className="vault">
       <h1>Create your accounts vault</h1>
       <p>Keep every login and key in one place. Choose a vault password that is different from your sign-in password.</p>
       <form onSubmit={create}>
@@ -164,11 +166,11 @@ export default function Accounts() {
         {alert}
         <button className="primary" disabled={busy}>{busy ? "Creating…" : "Create vault"}</button>
       </form>
-    </section>
+    </div><Art name="keys" /></section>
   );
 
   if (!key) return (
-    <section className="card signin vault">
+    <section className="hello sun"><div className="vault">
       <h1>Accounts are locked</h1>
       <form onSubmit={enter}>
         {pass("secret", "Vault password", "off")}
@@ -176,11 +178,11 @@ export default function Accounts() {
         <button className="primary" disabled={busy}>{busy ? "Opening…" : "Open vault"}</button>
       </form>
       <p className="hint">Forgot it? Type your recovery code instead.</p>
-    </section>
+    </div><Art name="keys" /></section>
   );
 
   if (changing) return (
-    <section className="card signin vault">
+    <section className="hello sun"><div className="vault">
       <h1>Change vault password</h1>
       <form onSubmit={change}>
         {pass("secret", "Current vault password or recovery code", "off")}{pass("next", "New vault password (10 characters or more)")}{pass("again", "Type the new one again")}
@@ -188,15 +190,15 @@ export default function Accounts() {
         <div className="chips"><button className="primary" disabled={busy}>{busy ? "Changing…" : "Change password"}</button><button type="button" disabled={busy} onClick={() => { setChanging(false); setNote(undefined); }}>Cancel</button></div>
       </form>
       <p className="hint">You will also get a new recovery code.</p>
-    </section>
+    </div><Art name="keys" /></section>
   );
 
   const groups = findAccounts(list, query, by);
   return (
-    <section className="card wide">
+    <div className="stack">
       <div className="head">
-        <h1>Accounts</h1>
-        <button className="primary" onClick={() => { setNote(undefined); setOpen({}); }}>Add account</button>
+        <h1>Accounts <span className="count">{list.length}</span></h1>
+        <button className="primary" onClick={() => { setNote(undefined); setOpen({}); }}><Icon name="plus" />Add account</button>
       </div>
       {alert}
       {list.length > 0 && (
@@ -207,18 +209,24 @@ export default function Accounts() {
           </label>
         </div>
       )}
-      {groups.map(([title, items]) => (
-        <section key={title} className="group">
-          <h2>{title} <small>{items.length} account{items.length === 1 ? "" : "s"}</small></h2>
-          <ul className="entries">
-            {items.map((a) => <Entry key={a.id} a={a} by={by} copy={copy} edit={() => { setNote(undefined); setOpen({ old: a }); }} remove={() => remove(a)} />)}
-          </ul>
-        </section>
-      ))}
-      {!groups.length && <p className="hint">{list.length ? "No accounts match this search." : "No accounts yet. Press Add account to save the first one."}</p>}
+      <div className="folders">
+        {groups.map(([title, items], i) => (
+          <section key={title} className={`folder ${COLOURS[i % COLOURS.length]}`}>
+            <div className="papers" aria-hidden="true">{items.slice(0, 3).map((a) => <i key={a.id}>{a.service.slice(0, 2)}</i>)}</div>
+            <h2>{title}</h2>
+            <div className="inside">
+              <p>{items.length} account{items.length === 1 ? "" : "s"}</p>
+              <ul className="entries">
+                {items.map((a) => <Entry key={a.id} a={a} by={by} copy={copy} edit={() => { setNote(undefined); setOpen({ old: a }); }} remove={() => remove(a)} />)}
+              </ul>
+            </div>
+          </section>
+        ))}
+      </div>
+      {!groups.length && <div className="empty"><Art name="empty" /><p>{list.length ? "No accounts match this search." : "No accounts yet. Press Add account to save the first one."}</p></div>}
       <div className="chips"><button onClick={() => lock()}>Lock now</button><button onClick={() => { setNote(undefined); setChanging(true); }}>Change vault password</button></div>
       {open && <AccountForm key={open.old?.id ?? "new"} old={open.old} list={list} close={() => setOpen(undefined)} save={(a) => save(a, open.old)} />}
-    </section>
+    </div>
   );
 }
 

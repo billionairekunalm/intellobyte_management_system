@@ -1,0 +1,16 @@
+// Line icons drawn on a 24 × 24 grid.
+const PATHS = {
+  home: "M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z",
+  expenses: "M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 7V6a2 2 0 0 1 2-2h10M16 13.5h.01",
+  accounts: "M4 6a2 2 0 0 1 2-2h3.5l2.5 3H18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z",
+  letters: "M4 6h16v12H4zM4.5 6.5L12 13l7.500-6.500",
+  out: "M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H10",
+  plus: "M12 5v14M5 12h14",
+  arrow: "M5 12h14M13 6l6 6-6 6",
+};
+export type IconName = keyof typeof PATHS;
+export const Icon = ({ name }: { name: IconName }) => (
+  <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>
+);
+/** Decoration only, so screen readers skip it. */
+export const Art = ({ name, className }: { name: string; className?: string }) => <img className={className ?? "art"} src={`/art/${name}.svg`} alt="" />;

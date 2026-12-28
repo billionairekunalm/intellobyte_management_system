@@ -55,3 +55,29 @@ export function periods(list: Expense[], today: string) {
 
 export const monthName = (month: string) =>
   new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+
+export const NO_FILTERS: Filters = { period: "", from: "", to: "", paidBy: "", spentFor: "", category: "", query: "" };
+
+export const byCategory = (list: Expense[]) =>
+  [...new Set(list.map((e) => e.category))].map((category) => ({ category, sum: total(list.filter((e) => e.category === category)) })).sort((a, b) => b.sum - a.sum);
+
+export type Bar = { name: string; label: string; sum: number };
+
+/** Chart columns: each day of a chosen month, each month of a chosen year, otherwise the 6 months up to the last expense. */
+export function bars(list: Expense[], period: string, today: string): Bar[] {
+  const sum = (start: string) => total(list.filter((e) => e.spent_on.startsWith(start)));
+  if (/^\d{4}-\d{2}$/.test(period)) {
+    const [y, m] = period.split("-").map(Number);
+    return Array.from({ length: new Date(Date.UTC(y, m, 0)).getUTCDate() }, (_, i) => {
+      const day = i + 1;
+      return { name: `${day} ${monthName(period)}`, label: day === 1 || day % 5 === 0 ? String(day) : "", sum: sum(`${period}-${String(day).padStart(2, "0")}`) };
+    });
+  }
+  const year = /^\d{4}$/.test(period);
+  const last = year ? `${period}-12` : (period === "custom" && list.length ? list.map((e) => e.spent_on).sort().at(-1)! : today).slice(0, 7);
+  const [y, m] = last.split("-").map(Number), n = year ? 12 : 6;
+  return Array.from({ length: n }, (_, i) => {
+    const month = new Date(Date.UTC(y, m - n + i, 1)).toISOString().slice(0, 7);
+    return { name: monthName(month), label: monthName(month).slice(0, 3), sum: sum(month) };
+  });
+}

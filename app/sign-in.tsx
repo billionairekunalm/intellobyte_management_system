@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { message, supabase } from "../lib/client.ts";
+import { Art } from "./icons";
 
 export const Brand = () => <span className="brand">Intello<b>Byte</b></span>;
 
@@ -52,9 +53,9 @@ export default function SignIn({ recovering, done }: { recovering: boolean; done
 
   const title = recovering ? "Set a new password" : firstTime ? "Create the owner account" : "Sign in";
   return (
-    <main className="center">
-      <form className="card signin" onSubmit={(e) => { e.preventDefault(); submit(e.currentTarget, false); }}>
-        <Brand />
+    <main className="door">
+      <div className="scene"><Brand /><p>Money, logins and letters. <b>All remembered.</b></p><Art name="hello" /></div>
+      <form className="signin" onSubmit={(e) => { e.preventDefault(); submit(e.currentTarget, false); }}>
         <h1>{title}</h1>
         {firstTime && !recovering && <p className="hint">This is the first visit. The account you create now will own this platform.</p>}
         {!recovering && (firstTime

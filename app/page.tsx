@@ -8,10 +8,17 @@ import Bulk from "./bulk";
 import Expenses from "./expenses";
 import Generator from "./generator";
 import History from "./history";
+import Home from "./home";
+import { Icon, type IconName } from "./icons";
 import SignIn, { Brand } from "./sign-in";
 
-const TABS = { expenses: "Expenses", accounts: "Accounts", letter: "Create letter", upload: "Upload many", history: "Letter history" };
-type Tab = keyof typeof TABS;
+const TABS = { home: "Home", expenses: "Expenses", accounts: "Accounts", letter: "Create one", upload: "Upload many", history: "History" };
+export type Tab = keyof typeof TABS;
+const LETTERS: Tab[] = ["letter", "upload", "history"];
+const MENU: { tab: Tab; label: string; icon: IconName }[] = [
+  { tab: "home", label: "Home", icon: "home" }, { tab: "expenses", label: "Expenses", icon: "expenses" },
+  { tab: "accounts", label: "Accounts", icon: "accounts" }, { tab: "letter", label: "Letters", icon: "letters" },
+];
 
 export default function Page() {
   const [user, setUser] = useState<User | null>();
@@ -21,8 +28,10 @@ export default function Page() {
   const [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>(() => {
     const asked = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("tab");
-    return asked && asked in TABS ? (asked as Tab) : "letter";
+    return asked && asked in TABS ? (asked as Tab) : "home";
   });
+  const [adding, setAdding] = useState(false); // Home's "Add expense" opens the form straight away
+  const go = (t: Tab, add = false) => { setTab(t); setAdding(add); history.replaceState(null, "", `?tab=${t}`); window.scrollTo(0, 0); };
 
   useEffect(() => {
     navigator.serviceWorker?.register("/sw.js").catch(() => {}); // only needed for sharing from the phone
@@ -54,29 +63,39 @@ export default function Page() {
   if (user === undefined) return <main className="center" aria-busy="true">Loading…</main>;
   if (!user || recovering) return <SignIn recovering={recovering} done={() => setRecovering(false)} />;
 
+  const letters = LETTERS.includes(tab);
   return (
-    <>
-      <header className="bar">
+    <div className="shell">
+      <header className="top"><Brand /><button className="round" aria-label="Sign out" onClick={() => supabase.auth.signOut()}><Icon name="out" /></button></header>
+      <nav className="menu" aria-label="Sections">
         <Brand />
-        <nav aria-label="Sections">
-          {(Object.keys(TABS) as Tab[]).map((t) => (
-            <button key={t} aria-current={t === tab ? "page" : undefined} onClick={() => { setTab(t); history.replaceState(null, "", `?tab=${t}`); }}>{TABS[t]}</button>
-          ))}
-        </nav>
-        <button onClick={() => supabase.auth.signOut()}>Sign out</button>
-      </header>
-      {error && <p className="notice bad" role="alert">{error} <button className="link" onClick={refresh}>Try again</button></p>}
-      {denied && <p className="notice bad" role="alert">{user.email} does not have access. Ask the owner to add this account.</p>}
-      {roles && (
-        <main>
-          {/* Hidden, not unmounted: switching tabs must not lose a half-filled form. */}
-          <div hidden={tab !== "letter"}><Generator roles={roles} refresh={refresh} /></div>
-          <div hidden={tab !== "upload"}><Bulk roles={roles} /></div>
-          <div hidden={tab !== "accounts"}><Accounts /></div>
-          {tab === "history" && <History />}
-          {tab === "expenses" && <Expenses />}
-        </main>
-      )}
-    </>
+        {MENU.map((m) => (
+          <button key={m.tab} className={m.tab} aria-current={m.tab === tab || (m.tab === "letter" && letters) ? "page" : undefined} onClick={() => go(m.tab)}>
+            <Icon name={m.icon} /><span>{m.label}</span>
+          </button>
+        ))}
+        <button className="leave" onClick={() => supabase.auth.signOut()}><Icon name="out" /><span>Sign out</span></button>
+      </nav>
+      <main>
+        {error && <p className="notice bad" role="alert">{error} <button className="link" onClick={refresh}>Try again</button></p>}
+        {denied && <p className="notice bad" role="alert">{user.email} does not have access. Ask the owner to add this account.</p>}
+        {roles && (
+          <>
+            {tab === "home" && <Home go={go} />}
+            {tab === "expenses" && <Expenses adding={adding} />}
+            {/* Hidden, not unmounted: switching tabs must not lose a half-filled form. */}
+            <div hidden={tab !== "accounts"}><Accounts /></div>
+            <div hidden={!letters} className="stack">
+              <div className="switch" role="group" aria-label="Letters">
+                {LETTERS.map((t) => <button key={t} aria-pressed={t === tab} onClick={() => go(t)}>{TABS[t]}</button>)}
+              </div>
+              <div hidden={tab !== "letter"}><Generator roles={roles} refresh={refresh} /></div>
+              <div hidden={tab !== "upload"}><Bulk roles={roles} /></div>
+              {tab === "history" && <History />}
+            </div>
+          </>
+        )}
+      </main>
+    </div>
   );
 }

@@ -4,12 +4,12 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "IntelloByte Office",
     short_name: "IntelloByte",
-    description: "Expenses and internship letters",
+    description: "Expenses, accounts and internship letters",
     id: "/",
-    start_url: "/?tab=expenses",
+    start_url: "/",
     display: "standalone",
-    background_color: "#e6edf7",
-    theme_color: "#1b3a86",
+    background_color: "#fbf3e4",
+    theme_color: "#fbf3e4",
     icons: [192, 512].flatMap((n) =>
       (["any", "maskable"] as const).map((purpose) => ({ src: `/icon-${n}.png`, sizes: `${n}x${n}`, type: "image/png", purpose }))),
     // Puts this app in the phone's Share list. public/sw.js receives the picture.

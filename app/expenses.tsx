@@ -1,10 +1,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { message, supabase } from "../lib/client.ts";
-import { CATEGORIES, filterExpenses, monthName, periods, rupees, total, type Expense, type Filters, type Partner } from "../lib/expenses.ts";
+import { bars, byCategory, CATEGORIES, filterExpenses, monthName, NO_FILTERS, periods, rupees, total, type Expense, type Filters, type Partner } from "../lib/expenses.ts";
 import { longDate, today } from "../lib/letter.ts";
 import { deleteExpense, dropShared, loadExpenses, receiptUrl, sharedReceipts } from "../lib/receipts.ts";
+import Bars from "./bars";
+import { categoryColour, COLOURS, DateTile } from "./date-tile";
 import ExpenseForm from "./expense-form";
+import { Art, Icon } from "./icons";
 
 type Open = { old?: Expense; shared?: { key: string; picture: Blob } };
 
@@ -13,12 +16,15 @@ const explain = (e: unknown) =>
     ? "The expense tracker is not switched on in Supabase yet. Run supabase/expenses.sql in the SQL Editor, then refresh this page."
     : message(e);
 
-export default function Expenses() {
+/** Lets the stylesheet shrink a long amount so it stays on one line. */
+const fit = (text: string) => ({ "--n": text.length }) as React.CSSProperties;
+
+export default function Expenses({ adding }: { adding: boolean }) {
   const [partners, setPartners] = useState<Partner[]>();
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [waiting, setWaiting] = useState<{ key: string; picture: Blob }[]>([]);
   const [open, setOpen] = useState<Open>();
-  const [f, setF] = useState<Filters>({ period: today().slice(0, 7), from: "", to: "", paidBy: "", spentFor: "", category: "", query: "" });
+  const [f, setF] = useState<Filters>({ ...NO_FILTERS, period: today().slice(0, 7) });
   const [note, setNote] = useState<{ text: string; bad?: boolean }>();
 
   async function refresh() {
@@ -33,7 +39,7 @@ export default function Expenses() {
   useEffect(() => {
     Promise.all([refresh(), sharedReceipts()]).then(([people, shots]) => {
       setWaiting(shots);
-      if (shots.length && people.length) setOpen({ shared: shots[0] });
+      if (people.length && (shots.length || adding)) setOpen({ shared: shots[0] });
     }).catch(fail);
   }, []);
 
@@ -82,15 +88,15 @@ export default function Expenses() {
   }
 
   const alert = note && <p className={note.bad ? "notice bad" : "notice"} role="status">{note.text}</p>;
-  if (!partners) return <section className="card wide"><h1>Expenses</h1>{alert ?? <p className="hint">Loading…</p>}</section>;
+  if (!partners) return <section className="card"><h1>Expenses</h1>{alert ?? <p className="hint">Loading…</p>}</section>;
 
   const name = (id: string | null) => partners.find((p) => p.id === id)?.name ?? "";
   const shown = filterExpenses(expenses, f);
   const company = (l: Expense[]) => l.filter((e) => !e.personal_for), personal = (l: Expense[]) => l.filter((e) => e.personal_for);
   const { months, years } = periods(expenses, today());
   const set = (k: keyof Filters) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  const byCategory = [...new Set(shown.map((e) => e.category))]
-    .map((c) => ({ c, sum: total(shown.filter((e) => e.category === c)) })).sort((a, b) => b.sum - a.sum);
+  const categories = byCategory(shown);
+  const extra = [f.paidBy, f.spentFor, f.category].filter(Boolean).length;
 
   const people = (
     <div className="people">
@@ -105,65 +111,83 @@ export default function Expenses() {
     </div>
   );
 
+  if (!partners.length) return (
+    <section className="hello coral">
+      <div><h1>Who pays for things?</h1><p>Add each partner first. You can also add “Company account”.</p>{alert}{people}</div>
+      <Art name="money" />
+    </section>
+  );
+
   return (
-    <section className="card wide">
-      <div className="head">
-        <h1>Expenses</h1>
-        {partners.length > 0 && <button className="primary" onClick={() => { setNote(undefined); setOpen({}); }}>Add expense</button>}
-      </div>
+    <div className="stack">
+      <section className="hero coral">
+        <div className="head">
+          <h1>Expenses</h1>
+          <button className="primary" onClick={() => { setNote(undefined); setOpen({}); }}><Icon name="plus" />Add expense</button>
+        </div>
+        <div className="figure">
+          <label className="period"><span className="sr">Period</span>
+            <select value={f.period} onChange={set("period")}>
+              <option value="">All time</option>
+              <optgroup label="Month">{months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}</optgroup>
+              <optgroup label="Year">{years.map((y) => <option key={y}>{y}</option>)}</optgroup>
+              <option value="custom">Choose dates</option>
+            </select>
+          </label>
+          <p className="huge" style={fit(rupees(total(shown)))}>{rupees(total(shown))}</p>
+          <p>Company <b>{rupees(total(company(shown)))}</b><br />Personal <b>{rupees(total(personal(shown)))}</b></p>
+        </div>
+        <Bars data={bars(shown, f.period, today())} />
+        <Art name="money" />
+      </section>
+      {f.period === "custom" && <div className="two dates"><label>From<input type="date" value={f.from} onChange={set("from")} /></label><label>To<input type="date" value={f.to} min={f.from} onChange={set("to")} /></label></div>}
       {alert}
       {waiting.length > 0 && !open && (
         <p className="notice warn">
           {waiting.length} shared screenshot{waiting.length === 1 ? " is" : "s are"} waiting.{" "}
-          {partners.length > 0 && <><button className="link" onClick={() => setOpen({ shared: waiting[0] })}>Add now</button>{" "}</>}
+          <button className="link" onClick={() => setOpen({ shared: waiting[0] })}>Add now</button>{" "}
           <button className="link" onClick={discard}>Remove</button>
         </p>
       )}
-      {!partners.length ? (
-        <><p>First, add each partner who pays for things. You can also add “Company account”.</p>{people}</>
-      ) : (
-        <>
-          <div className="filters">
-            <label>Period
-              <select value={f.period} onChange={set("period")}>
-                <option value="">All time</option>
-                <optgroup label="Month">{months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}</optgroup>
-                <optgroup label="Year">{years.map((y) => <option key={y}>{y}</option>)}</optgroup>
-                <option value="custom">Choose dates</option>
-              </select>
-            </label>
-            {f.period === "custom" && <><label>From<input type="date" value={f.from} onChange={set("from")} /></label><label>To<input type="date" value={f.to} min={f.from} onChange={set("to")} /></label></>}
-            <label>Paid by
-              <select value={f.paidBy} onChange={set("paidBy")}><option value="">Everyone</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-            </label>
-            <label>For
-              <select value={f.spentFor} onChange={set("spentFor")}>
-                <option value="">Company and personal</option><option value="company">Company</option><option value="personal">All personal</option>
-                {partners.map((p) => <option key={p.id} value={p.id}>{p.name}, personal</option>)}
-              </select>
-            </label>
-            <label>Category
-              <select value={f.category} onChange={set("category")}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
-            </label>
-            <label>Search<input type="search" value={f.query} onChange={set("query")} placeholder="Reason or amount" /></label>
-          </div>
-          <dl className="totals">
-            <div className="main"><dt>Total spent</dt><dd>{rupees(total(shown))}</dd><dd className="part">Company {rupees(total(company(shown)))}<br />Personal {rupees(total(personal(shown)))}</dd></div>
-            {partners.map((p) => {
-              const paid = shown.filter((e) => e.paid_by === p.id);
-              return <div key={p.id}><dt>{p.name} paid</dt><dd>{rupees(total(paid))}</dd><dd className="part">Company {rupees(total(company(paid)))}<br />Personal {rupees(total(personal(paid)))}</dd></div>;
-            })}
-          </dl>
-          {byCategory.length > 1 && (
-            <details>
-              <summary>Totals by category</summary>
-              <table><tbody>{byCategory.map(({ c, sum }) => <tr key={c}><td>{c}</td><td className="sum">{rupees(sum)}</td></tr>)}</tbody></table>
+      <ul className="payers" aria-label="Who paid">
+        {partners.map((p, i) => {
+          const paid = shown.filter((e) => e.paid_by === p.id), all = total(shown);
+          return (
+            <li key={p.id} className={COLOURS.filter((c) => c !== "coral")[i % 4]}>
+              <span>{p.name} paid{all > 0 && <em>{Math.round((total(paid) / all) * 100)}%</em>}</span>
+              <b className="fit" style={fit(rupees(total(paid)))}>{rupees(total(paid))}</b>
+              <small>Company {rupees(total(company(paid)))}<br />Personal {rupees(total(personal(paid)))}</small>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="split">
+        <section className="card">
+          <div className="find">
+            <label><span className="sr">Search expenses</span><input type="search" value={f.query} onChange={set("query")} placeholder="Search reason or amount" /></label>
+            <details open={extra > 0 || undefined}>
+              <summary>Filters{extra > 0 && ` (${extra} on)`}</summary>
+              <div className="filters">
+                <label>Paid by
+                  <select value={f.paidBy} onChange={set("paidBy")}><option value="">Everyone</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+                </label>
+                <label>For
+                  <select value={f.spentFor} onChange={set("spentFor")}>
+                    <option value="">Company and personal</option><option value="company">Company</option><option value="personal">All personal</option>
+                    {partners.map((p) => <option key={p.id} value={p.id}>{p.name}, personal</option>)}
+                  </select>
+                </label>
+                <label>Category
+                  <select value={f.category} onChange={set("category")}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
+                </label>
+              </div>
             </details>
-          )}
+          </div>
           <ul className="entries" aria-label="Expenses">
             {shown.map((e) => (
               <li key={e.id}>
-                <div><b>{e.reason}</b><small>{longDate(e.spent_on)} · {e.category}</small><small>{name(e.paid_by)} paid, {e.personal_for ? `personal for ${name(e.personal_for)}` : "for the company"}</small></div>
+                <DateTile date={e.spent_on} category={e.category} />
+                <div><b>{e.reason}</b><small>{e.category}</small><small>{name(e.paid_by)} paid, {e.personal_for ? `personal for ${name(e.personal_for)}` : "for the company"}</small></div>
                 <b className="sum">{rupees(e.amount)}</b>
                 <div className="actions">
                   {e.receipt && <button onClick={() => view(e)}>Screenshot</button>}
@@ -173,11 +197,23 @@ export default function Expenses() {
               </li>
             ))}
           </ul>
-          {!shown.length && <p className="hint">{expenses.length ? "No expenses match these filters." : "No expenses yet. Press Add expense to save the first one."}</p>}
-          <details open={partners.length < 2}><summary>Partners</summary>{people}</details>
-        </>
-      )}
+          {!shown.length && <div className="empty"><Art name="empty" /><p>{expenses.length ? "No expenses match this period and these filters." : "No expenses yet. Press Add expense to save the first one."}</p></div>}
+        </section>
+        <aside className="stack">
+          {categories.length > 0 && (
+            <section className="card">
+              <h2>Where it went</h2>
+              <ul className="spines">
+                {categories.map(({ category, sum }) => (
+                  <li key={category} className={categoryColour(category)} style={{ "--w": sum / categories[0].sum } as React.CSSProperties}><span>{category}</span><b>{rupees(sum)}</b></li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <section className="card"><details open={partners.length < 2}><summary>Partners</summary>{people}</details></section>
+        </aside>
+      </div>
       {open && <ExpenseForm key={open.shared?.key ?? open.old?.id ?? "new"} partners={partners} expenses={expenses} old={open.old} shared={open.shared?.picture} close={() => setOpen(undefined)} saved={saved} />}
-    </section>
+    </div>
   );
 }
