@@ -89,6 +89,11 @@ export function problems(l: Letter): string[] {
   return out;
 }
 
+/** The four parts of the form, and which part a problem belongs to, so it is shown right where it can be fixed. */
+export const STEPS = { student: /name|email/i, role: /role/i, period: /date/i, stipend: /stipend/i };
+export type Step = keyof typeof STEPS;
+export const stepOf = (problem: string) => (Object.keys(STEPS) as Step[]).find((s) => STEPS[s].test(problem));
+
 /* ---------- layout: one function feeds both the screen preview and the PDF ---------- */
 
 export type Fonts = { regular: PDFFont; bold: PDFFont };

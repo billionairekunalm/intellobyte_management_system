@@ -7,6 +7,9 @@ const PATHS = {
   letters: "M4 6h16v12H4zM4.5 6.5L12 13l7.500-6.500",
   out: "M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H10",
   plus: "M12 5v14M5 12h14",
+  close: "M6 6l12 12M18 6L6 18",
+  share: "M12 15V4M8 7.500l4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7",
+  download: "M12 4v11M7.500 11l4.500 4.500L16.500 11M5 20h14",
   arrow: "M5 12h14M13 6l6 6-6 6",
 };
 export type IconName = keyof typeof PATHS;

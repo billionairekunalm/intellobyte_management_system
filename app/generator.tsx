@@ -1,14 +1,16 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { download, getKit, message, saveLetters, supabase } from "../lib/client.ts";
-import { addMonths, createPdf, fileName, layout, position, problems, stipendLine, today, withStipend, type Fonts, type Letter } from "../lib/letter.ts";
+import { addMonths, createPdf, duration, fileName, layout, position, problems, stepOf, STEPS, stipendLine, today, withStipend, type Fonts, type Letter, type Step } from "../lib/letter.ts";
 import type { Role } from "../lib/roles.ts";
+import LetterSheet from "./letter-sheet";
 import Preview from "./preview";
 import RolePicker from "./role-picker";
 
 const STIPENDS = { none: "Not mentioned", monthly: "Fixed per month", performance: "Performance based" };
+const TITLES: Record<Step, string> = { student: "Student", role: "Role", period: "Internship period", stipend: "Stipend" };
 
-type Note = { text: string; bad?: boolean; next?: boolean };
+type Note = { text: string; bad?: boolean };
 
 export default function Generator({ roles, refresh }: { roles: Role[]; refresh: () => Promise<void> }) {
   const [role, setRole] = useState<Role>({ department: "", sub: "", title: "", description: "" });
@@ -18,7 +20,8 @@ export default function Generator({ roles, refresh }: { roles: Role[]; refresh: 
   const [note, setNote] = useState<Note>();
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
-  const nameRef = useRef<HTMLInputElement>(null);
+  const [sheet, setSheet] = useState<{ letter: Letter; done?: boolean }>();
+  const form = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     getKit().then((k) => setFonts(k.fonts), (e) => setNote({ text: message(e), bad: true }));
@@ -33,12 +36,10 @@ export default function Generator({ roles, refresh }: { roles: Role[]; refresh: 
   const missing = problems(letter);
   if (line === undefined) missing.push("Enter the monthly stipend as a number, like 5000");
 
+  const datesOk = f.start_date && f.end_date > f.start_date;
   const view = useMemo(() => {
-    if (!fonts) return { lines: [], error: "" };
-    const datesOk = f.start_date && f.end_date > f.start_date;
-    try {
-      // Stand-in wording keeps the preview readable until every field is filled.
-      const lines = layout({
+    // Stand-in wording keeps the preview readable until every field is filled.
+    const draft: Letter = {
         ...letter,
         student_name: f.student_name.trim() || "Student Name",
         role_title: role.title || "Your Chosen Role",
@@ -46,24 +47,29 @@ export default function Generator({ roles, refresh }: { roles: Role[]; refresh: 
         issue_date: f.issue_date || today(),
         start_date: datesOk ? f.start_date : today(),
         end_date: datesOk ? f.end_date : addMonths(today(), 3),
-      }, fonts);
-      return { lines, error: "" };
+    };
+    try {
+      return { draft, lines: fonts ? layout(draft, fonts) : [], error: "" };
     } catch (e) {
-      return { lines: [], error: message(e) };
+      return { draft, lines: [], error: message(e) };
     }
   }, [fonts, f, role, line]);
 
   async function generate() {
     setTried(true);
     setNote(undefined);
-    if (missing.length || view.error) return;
+    if (missing.length || view.error) {
+      const step = missing.length ? stepOf(missing[0]) : "role";
+      form.current?.querySelector<HTMLElement>(`.${step} :is(input, select, textarea)`)?.focus();
+      return;
+    }
     setBusy(true);
     try {
       const clean = { ...letter, student_name: f.student_name.trim().replace(/\s+/g, " "), email: f.email.trim() };
       const pdf = await createPdf(clean, (await getKit()).assets);
       await saveLetters([clean]);
       download(pdf as BlobPart, fileName(clean), "application/pdf");
-      setNote({ text: `Letter for ${clean.student_name} downloaded and saved in History.`, next: true });
+      setSheet({ letter: clean, done: true });
       setTried(false);
     } catch (e) {
       setNote({ text: message(e), bad: true });
@@ -73,8 +79,8 @@ export default function Generator({ roles, refresh }: { roles: Role[]; refresh: 
 
   function next() {
     setF({ ...f, student_name: "", email: "" });
-    setNote(undefined);
-    nameRef.current?.focus();
+    setSheet(undefined);
+    requestAnimationFrame(() => { window.scrollTo(0, 0); form.current?.querySelector("input")?.focus(); });
   }
 
   async function saveRole() {
@@ -86,71 +92,103 @@ export default function Generator({ roles, refresh }: { roles: Role[]; refresh: 
   }
   const unsaved = role.description.trim().length >= 20 && roles.find((r) => r.title === role.title)?.description !== role.description;
 
+  const open = (Object.keys(STEPS) as Step[]).filter((s) => missing.some((m) => stepOf(m) === s));
+  /** One numbered part of the form. The number turns into a tick when nothing in it is missing. */
+  const part = (step: Step, children: React.ReactNode) => {
+    const wrong = tried ? missing.filter((m) => stepOf(m) === step) : [];
+    const ok = !open.includes(step);
+    return (
+      <fieldset className={`card part-card ${step}`}>
+        <legend><i className={ok ? "ok" : ""} aria-hidden="true">{ok ? "✓" : Object.keys(STEPS).indexOf(step) + 1}</i>{TITLES[step]}</legend>
+        {children}
+        {wrong.length > 0 && <p className="notice bad" role="alert">{wrong.join(". ")}</p>}
+      </fieldset>
+    );
+  };
+
   return (
     <div className="desk">
-      <form className="card" noValidate onSubmit={(e) => { e.preventDefault(); generate(); }}>
-        <h1>Create a letter</h1>
-        <fieldset>
-          <legend>Student</legend>
+      <form ref={form} className="steps" noValidate onSubmit={(e) => { e.preventDefault(); generate(); }}>
+        <div className="make">
+          <div>
+            <h1>Create a letter</h1>
+            <p>{open.length ? `Still to fill: ${open.map((s) => TITLES[s].toLowerCase()).join(" and ")}` : "Everything is filled in"}</p>
+            <button type="button" className="see" onClick={() => setSheet({ letter: view.draft })}>See the letter</button>
+          </div>
+          <button type="button" className="thumb" tabIndex={-1} aria-hidden="true" onClick={() => setSheet({ letter: view.draft })}><Preview lines={view.lines} /></button>
+        </div>
+        {part("student", (
           <div className="two">
-            <label>Full name<input ref={nameRef} value={f.student_name} onChange={set("student_name")} maxLength={100} autoComplete="off" /></label>
+            <label>Full name<input value={f.student_name} onChange={set("student_name")} maxLength={100} autoComplete="off" autoCapitalize="words" enterKeyHint="next" /></label>
             <label>Email<input type="email" value={f.email} onChange={set("email")} maxLength={200} autoComplete="off" /></label>
           </div>
-        </fieldset>
-        <RolePicker roles={roles} value={role} pick={(r) => { setRole(r); setNote(undefined); }} />
-        {role.title && (
-          <details>
-            <summary>Edit the description</summary>
-            <textarea aria-label="Role description" rows={11} maxLength={2000} value={role.description} onChange={(e) => setRole({ ...role, description: e.target.value })} />
-            {unsaved && <button type="button" onClick={saveRole}>Save {role.title} for future letters</button>}
-          </details>
-        )}
-        <fieldset>
-          <legend>Internship period</legend>
-          <div className="two">
-            <label>From<input type="date" value={f.start_date} onChange={set("start_date")} /></label>
-            <label>To<input type="date" value={f.end_date} min={f.start_date} onChange={set("end_date")} /></label>
-          </div>
-          <div className="chips" role="group" aria-label="Set the length">
-            {[1, 2, 3, 6, 12].map((n) => {
-              const end = f.start_date && addMonths(f.start_date, n);
-              return (
-                <button type="button" key={n} disabled={!end} aria-pressed={!!end && f.end_date === end} onClick={() => setF({ ...f, end_date: end })}>
-                  {n} {n === 1 ? "month" : "months"}
+        ))}
+        {part("role", (
+          <>
+            <RolePicker roles={roles} value={role} pick={(r) => { setRole(r); setNote(undefined); }} />
+            {role.title && (
+              <details>
+                <summary>Edit what the letter says</summary>
+                <textarea aria-label="Role description" rows={9} maxLength={2000} value={role.description} onChange={(e) => setRole({ ...role, description: e.target.value })} />
+                {unsaved && <button type="button" onClick={saveRole}>Save {role.title} for future letters</button>}
+              </details>
+            )}
+          </>
+        ))}
+        {part("period", (
+          <>
+            <div className="lengths" role="group" aria-label="Set the length">
+              {[1, 2, 3, 6, 12].map((n) => {
+                const end = f.start_date && addMonths(f.start_date, n);
+                return (
+                  <button type="button" key={n} disabled={!end} aria-pressed={!!end && f.end_date === end} onClick={() => setF({ ...f, end_date: end })}>
+                    <b>{n}</b> {n === 1 ? "month" : "months"}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="two pair">
+              <label>From<input type="date" value={f.start_date} onChange={(e) => {
+                // Moving the start keeps the chosen length, so the end date never has to be worked out again.
+                const start = e.target.value, n = f.start_date && [1, 2, 3, 6, 12].find((n) => addMonths(f.start_date, n) === f.end_date);
+                setF({ ...f, start_date: start, end_date: start && n ? addMonths(start, n) : f.end_date }); setNote(undefined);
+              }} /></label>
+              <label>To<input type="date" value={f.end_date} min={f.start_date} onChange={set("end_date")} /></label>
+            </div>
+            <div className="two pair">
+              <label>Date on the letter<input type="date" value={f.issue_date} onChange={set("issue_date")} /></label>
+              {datesOk && <p className="lasts">The letter will say <b>{duration(f.start_date, f.end_date)}</b></p>}
+            </div>
+          </>
+        ))}
+        {part("stipend", (
+          <>
+            <div className="lengths three" role="group" aria-label="Stipend in the letter">
+              {(Object.keys(STIPENDS) as (keyof typeof STIPENDS)[]).map((kind) => (
+                <button type="button" key={kind} aria-pressed={stipend.kind === kind} onClick={() => { setStipend({ ...stipend, kind }); setNote(undefined); }}>
+                  {STIPENDS[kind]}
                 </button>
-              );
-            })}
-          </div>
-          <label className="half">Letter date<input type="date" value={f.issue_date} onChange={set("issue_date")} /></label>
-        </fieldset>
-        <fieldset>
-          <legend>Stipend</legend>
-          <div className="chips" role="group" aria-label="Stipend in the letter">
-            {(Object.keys(STIPENDS) as (keyof typeof STIPENDS)[]).map((kind) => (
-              <button type="button" key={kind} aria-pressed={stipend.kind === kind} onClick={() => { setStipend({ ...stipend, kind }); setNote(undefined); }}>
-                {STIPENDS[kind]}
-              </button>
-            ))}
-          </div>
-          {stipend.kind === "monthly" && (
-            <label className="half">Amount per month (₹)
-              <input inputMode="numeric" value={stipend.amount} maxLength={12} placeholder="5000" autoComplete="off" onChange={(e) => { setStipend({ ...stipend, amount: e.target.value }); setNote(undefined); }} />
-            </label>
-          )}
-        </fieldset>
-        {tried && missing.length > 0 && <ul className="notice bad" role="alert">{missing.map((m) => <li key={m}>{m}</li>)}</ul>}
+              ))}
+            </div>
+            {stipend.kind === "monthly" && (
+              <label>Amount per month (₹)
+                <input className="money" inputMode="numeric" value={stipend.amount} maxLength={12} placeholder="5000" autoComplete="off" onChange={(e) => { setStipend({ ...stipend, amount: e.target.value }); setNote(undefined); }} />
+              </label>
+            )}
+          </>
+        ))}
         {view.error && <p className="notice bad" role="alert">{view.error}</p>}
-        {note && (
-          <p className={note.bad ? "notice bad" : "notice"} role="status">
-            {note.text} {note.next && <button type="button" className="link" onClick={next}>Next student</button>}
-          </p>
-        )}
-        <button className="primary" disabled={busy || !fonts}>{busy ? "Generating…" : "Generate letter"}</button>
+        {note && <p className={note.bad ? "notice bad" : "notice"} role={note.bad ? "alert" : "status"}>{note.text}</p>}
+        <button className="primary" disabled={busy || !fonts}>{busy ? "Creating…" : "Create letter"}</button>
       </form>
       <section aria-label="Preview" className="preview">
         <Preview lines={view.lines} />
         {role.title && <p className="hint">{position(role.title)}, A4</p>}
       </section>
+      {sheet && (
+        <LetterSheet letter={sheet.letter} draft={!sheet.done} title={sheet.done ? `${sheet.letter.student_name}’s letter is ready` : "Your letter so far"}
+          close={() => setSheet(undefined)} next={sheet.done ? next : undefined} />
+      )}
     </div>
   );
 }

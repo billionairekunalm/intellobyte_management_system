@@ -94,7 +94,7 @@ function Office({ email }: { email?: string }) {
                 {LETTERS.map((t) => <button key={t} aria-pressed={t === tab} onClick={() => go(t)}>{TABS[t]}</button>)}
               </div>
               <div hidden={tab !== "letter"}><Generator roles={roles} refresh={refresh} /></div>
-              <div hidden={tab !== "upload"}><Bulk roles={roles} /></div>
+              <div hidden={tab !== "upload"}><Bulk roles={roles} history={() => go("history")} /></div>
               {tab === "history" && <History />}
             </div>
           </>

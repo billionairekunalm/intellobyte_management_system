@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import { ROLES, findRole, searchRoles, sameRole } from "./roles.ts";
-import { addMonths, createPdf, duration, embedFonts, fileName, layout, problems, stipendLine, withStipend, type Letter } from "./letter.ts";
+import { addMonths, createPdf, duration, embedFonts, fileName, layout, problems, stipendLine, withStipend, type Letter, stepOf } from "./letter.ts";
 import { parseCsv, parseDate, toRows } from "./bulk.ts";
 
 const assets = {
@@ -117,4 +117,11 @@ test("bulk sheets", () => {
   const paid = toRows([["Name", "Email", "Stipend", "End Date"], ["A", "a@b.co", 5000, "15/01/2027"]])[0];
   assert.deepEqual([paid.stipend, paid.end], ["5000", "2027-01-15"]);
   assert.throws(() => toRows([["a", "b"]]), /column names/);
+});
+
+test("every problem is shown in the part of the form that fixes it", () => {
+  const empty = { student_name: "", email: "", department: "", role_title: "", description: "", issue_date: "", start_date: "", end_date: "" };
+  const steps = (l: object) => problems({ ...empty, ...l }).map(stepOf);
+  assert.deepEqual(steps({}), ["student", "student", "role", "period", "period", "period"]);
+  assert.deepEqual(steps({ student_name: "A", email: "a@b.co", role_title: "X", issue_date: "2026-12-01", start_date: "2026-12-01", end_date: "2026-11-01" }), ["role", "period"]);
 });
