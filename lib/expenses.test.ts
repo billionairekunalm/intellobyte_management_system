@@ -4,7 +4,7 @@ import { bars, byCategory, filterExpenses, parseAmount, periods, rupees, total, 
 import { cleanScan } from "./scan.ts";
 
 const e = (amount: number, spent_on: string, paid_by: string, personal_for: string | null = null, reason = "x", category = "Food"): Expense =>
-  ({ id: "", amount, spent_on, paid_by, personal_for, reason, category, receipt: null });
+  ({ id: "", amount, spent_on, paid_by, personal_for, split: [], reason, category, receipt: null });
 const all: Filters = { period: "", from: "", to: "", paidBy: "", spentFor: "", category: "", query: "" };
 
 test("amounts", () => {

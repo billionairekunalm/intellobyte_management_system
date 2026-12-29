@@ -1,22 +1,24 @@
 import { supabase } from "./client.ts";
-import type { Expense } from "./expenses.ts";
+import type { Expense, Transfer } from "./expenses.ts";
 import type { Scan } from "./scan.ts";
 
 const bucket = () => supabase.storage.from("receipts");
 
 /** Reads every row; Supabase returns at most 1000 at a time, and a short read would make the totals wrong. */
-export async function loadExpenses(): Promise<Expense[]> {
+async function loadAll<T>(table: "expenses" | "transfers", columns: string, date: string): Promise<T[]> {
   // ponytail: loads everything and filters in the browser. Move the totals into SQL beyond about 20,000 expenses.
-  const all: Expense[] = [];
+  const all: T[] = [];
   for (;;) {
-    const { data, error } = await supabase.from("expenses")
-      .select("id, amount, spent_on, reason, category, paid_by, personal_for, receipt")
-      .order("spent_on", { ascending: false }).order("created_at", { ascending: false }).order("id").range(all.length, all.length + 999);
+    const { data, error } = await supabase.from(table).select(columns)
+      .order(date, { ascending: false }).order("created_at", { ascending: false }).order("id").range(all.length, all.length + 999);
     if (error) throw error;
-    all.push(...data);
+    all.push(...(data as T[]));
     if (data.length < 1000) return all;
   }
 }
+
+export const loadExpenses = () => loadAll<Expense>("expenses", "id, amount, spent_on, reason, category, paid_by, personal_for, split, receipt", "spent_on");
+export const loadTransfers = () => loadAll<Transfer>("transfers", "id, amount, moved_on, from_id, to_id, note, to_keep, receipt", "moved_on");
 
 /** Shrinks a screenshot to a small JPEG before upload. */
 async function shrink(file: Blob): Promise<Blob> {
@@ -41,7 +43,8 @@ export async function scanReceipt(picture: Blob, signal: AbortSignal): Promise<S
   return answer;
 }
 
-export async function saveExpense(e: Omit<Expense, "id">, picture?: Blob, old?: Expense) {
+type Saved = { id: string; receipt: string | null };
+async function save(table: "expenses" | "transfers", e: { receipt: string | null }, picture?: Blob, old?: Saved) {
   let receipt = e.receipt;
   if (picture) {
     receipt = `${crypto.randomUUID()}.jpg`;
@@ -50,17 +53,20 @@ export async function saveExpense(e: Omit<Expense, "id">, picture?: Blob, old?: 
   }
   const row = { ...e, receipt };
   const { error } = old
-    ? await supabase.from("expenses").update(row).eq("id", old.id).select("id").single()
-    : await supabase.from("expenses").insert(row);
+    ? await supabase.from(table).update(row).eq("id", old.id).select("id").single()
+    : await supabase.from(table).insert(row);
   if (error) {
     if (picture) await bucket().remove([receipt!]);
-    throw new Error(`The expense was not saved: ${error.message}`);
+    throw new Error(`It was not saved: ${error.message}`);
   }
   if (old?.receipt && old.receipt !== receipt) await bucket().remove([old.receipt]);
 }
 
-export async function deleteExpense(e: Expense) {
-  const { error } = await supabase.from("expenses").delete().eq("id", e.id);
+export const saveExpense = (e: Omit<Expense, "id">, picture?: Blob, old?: Saved) => save("expenses", e, picture, old);
+export const saveTransfer = (t: Omit<Transfer, "id">, picture?: Blob, old?: Saved) => save("transfers", t, picture, old);
+
+export async function deleteEntry(table: "expenses" | "transfers", e: Saved) {
+  const { error } = await supabase.from(table).delete().eq("id", e.id);
   if (error) throw error;
   if (e.receipt) await bucket().remove([e.receipt]);
 }

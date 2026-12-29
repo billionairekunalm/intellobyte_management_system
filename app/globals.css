@@ -155,6 +155,41 @@ textarea { font: 17px/1.45 Tinos, serif; resize: vertical; margin: 10px 0; }
 .people { display: grid; gap: 9px; max-width: 430px; margin-top: 10px; }
 .people form { display: flex; gap: 8px; }
 
+.owing { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; border-radius: 20px; background: var(--ink); color: #fff; font-size: 17px; text-align: left; }
+.owing:hover { background: #35323f; }
+.owing > span { display: grid; gap: 3px; }
+/* who owes whom */
+.between { padding: 24px 24px; border-radius: var(--round); display: grid; gap: 18px; }
+.pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 12px; align-items: start; }
+.between .head .primary { white-space: nowrap; }
+.debt { container-type: inline-size; padding: 18px 20px 10px; border-radius: 22px; background: var(--card); overflow-wrap: anywhere; }
+.debt > p { font-size: 18px; }
+.debt.calm:not(:has(details)) { padding-bottom: 18px; }
+.owed { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; padding: 5px 0 6px; }
+.owed b { font-size: min(40px, 100cqw / (var(--n) * .6)); font-weight: 800; line-height: 1.15; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.owed .dark { background: var(--ink); color: #fff; font-weight: 600; }
+.debt ul { list-style: none; margin: 0 0 8px; padding: 0; max-height: 380px; overflow: auto; }
+.debt li { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1.5px solid var(--line); }
+.debt li > div { min-width: 0; }
+.debt li b { display: block; line-height: 1.3; }
+.debt li > span { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; }
+.debt .less { color: #0d5c3a; }
+.debt .end { border-top-color: var(--ink); font-size: 17px; }
+.month { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0 12px; margin: 4px 0 0; font-size: 17px; }
+.month span { font-weight: 500; color: var(--soft); }
+.route { display: flex; flex-wrap: wrap; align-items: center; gap: 0 7px; }
+.route .icon { width: 18px; height: 18px; }
+.inout { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+.inout dt { font-size: 14.5px; color: var(--soft); } .inout dd { margin: 0; font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.switch.wide { width: 100%; }
+.switch.wide button { flex: 1; background: none; }
+.card .switch.wide button[aria-pressed=true] { background: var(--peri); }
+.sharing { display: grid; gap: 8px; padding: 14px; border-radius: 20px; background: var(--paper); }
+.share { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+.share .tick { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.share > input { width: 136px; text-align: right; font-weight: 700; }
+.share > b { font-size: 19px; font-variant-numeric: tabular-nums; }
+
 /* projects */
 .hero.teal .primary { background: #fff; color: var(--ink); }
 .hero.teal .primary:hover { background: #e4f3ee; }
@@ -404,6 +439,8 @@ dialog form { display: grid; gap: 16px; }
   .make { padding: 20px 18px; }
   .make > label { flex: 1 1 100%; }
   .only-wide, .sent .quick-save { display: none; }
+  .between { padding: 20px 14px 14px; }
+  .between .head, .between > h2 { padding: 0 4px; }
   .search { scroll-margin-top: 14px; }
   .search .results { max-height: 46dvh; }
   .shell:has(.search input:focus) .menu { display: none; } /* it would cover the results */
