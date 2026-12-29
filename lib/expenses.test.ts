@@ -4,8 +4,8 @@ import { bars, byCategory, filterExpenses, parseAmount, periods, rupees, total, 
 import { cleanScan } from "./scan.ts";
 
 const e = (amount: number, spent_on: string, paid_by: string, personal_for: string | null = null, reason = "x", category = "Food"): Expense =>
-  ({ id: "", amount, spent_on, paid_by, personal_for, split: [], reason, category, receipt: null });
-const all: Filters = { period: "", from: "", to: "", paidBy: "", spentFor: "", category: "", query: "" };
+  ({ id: "", amount, spent_on, paid_by, personal_for, split: [], project_id: null, reason, category, receipt: null });
+const all: Filters = { period: "", from: "", to: "", paidBy: "", spentFor: "", category: "", project: "", query: "" };
 
 test("amounts", () => {
   for (const [s, n] of [["500", 500], ["1,250.50", 1250.5], ["₹ 1,00,000", 100000], ["Rs. 75", 75]] as const) assert.equal(parseAmount(s), n, s);
@@ -13,6 +13,7 @@ test("amounts", () => {
   assert.equal(total([e(0.1, "", ""), e(0.2, "", "")]), 0.3);
   assert.equal(rupees(100000), "₹1,00,000");
   assert.equal(rupees(1250.5), "₹1,250.50");
+  assert.equal(rupees(-1250), "−₹1,250");
 });
 
 test("filters", () => {
@@ -28,6 +29,8 @@ test("filters", () => {
   assert.equal(sum({ spentFor: "personal" }), 60);
   assert.equal(sum({ spentFor: "a" }), 20);
   assert.equal(sum({ category: "Other", query: "LAPTOP" }), 40);
+  const linked = [{ ...list[0], project_id: "p" }, { ...list[1], project_id: "q" }, list[2]];
+  assert.deepEqual(["", "any", "p"].map((project) => total(filterExpenses(linked, { ...all, project }))), [70, 30, 10]);
   assert.deepEqual(periods(list, "2027-01-02"), { months: ["2027-01", "2026-12", "2026-11", "2025-12"], years: ["2027", "2026", "2025"] });
 });
 

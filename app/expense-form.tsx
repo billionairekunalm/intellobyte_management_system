@@ -4,14 +4,15 @@ import { message } from "../lib/client.ts";
 import { ledger, pairs, splitEqually } from "../lib/balance.ts";
 import { CATEGORIES, parseAmount, rupees, total, type Expense, type Partner, type Share, type Transfer } from "../lib/expenses.ts";
 import { today } from "../lib/letter.ts";
+import { clientLabel, costsOf, STATUS, sum, type Project } from "../lib/projects.ts";
 import { saveExpense, saveTransfer, scanReceipt } from "../lib/receipts.ts";
 import type { Move } from "./between";
 
 const PAYER = "last-payer"; // this phone's usual payer, so it is one tap less
 
 /** Adds or changes money spent (an expense) or money moved (a transfer). */
-export default function ExpenseForm({ partners, expenses, transfers, old, oldMove, move, shared, close, saved }: {
-  partners: Partner[]; expenses: Expense[]; transfers: Transfer[]; old?: Expense; oldMove?: Transfer; move?: Partial<Move>; shared?: Blob; close: () => void; saved: (text: string, moved: boolean) => void;
+export default function ExpenseForm({ partners, projects, project, expenses, transfers, old, oldMove, move, shared, close, saved }: {
+  partners: Partner[]; projects: Project[]; project?: string; expenses: Expense[]; transfers: Transfer[]; old?: Expense; oldMove?: Transfer; move?: Partial<Move>; shared?: Blob; close: () => void; saved: (text: string, moved: boolean) => void;
 }) {
   const people = partners.filter((p) => !p.is_company), company = partners.find((p) => p.is_company)?.id;
   const [moving, setMoving] = useState(!!oldMove || !!move);
@@ -21,7 +22,7 @@ export default function ExpenseForm({ partners, expenses, transfers, old, oldMov
     const last = localStorage.getItem(PAYER);
     return {
       amount: String(old?.amount ?? oldMove?.amount ?? move?.amount ?? ""), spent_on: old?.spent_on ?? oldMove?.moved_on ?? today(), reason: old?.reason ?? oldMove?.note ?? "", category: old?.category ?? "Other",
-      paid_by: old?.paid_by ?? partners.find((p) => p.id === last)?.id ?? "", personal_for: old?.personal_for ?? null,
+      paid_by: old?.paid_by ?? partners.find((p) => p.id === last)?.id ?? "", personal_for: old?.personal_for ?? null, project_id: old?.project_id ?? project ?? "",
       from_id: oldMove?.from_id ?? move?.from_id ?? "", to_id: oldMove?.to_id ?? move?.to_id ?? "", to_keep: oldMove?.to_keep ?? false,
     };
   });
@@ -75,6 +76,7 @@ export default function ExpenseForm({ partners, expenses, transfers, old, oldMov
   const shares: Share[] = !splitting || !among.length ? [] : own ? among.map((id) => ({ id, amount: parseAmount(own[id] ?? "") ?? 0 })) : splitEqually(amount ?? 0, among);
   const undivided = Math.round(((amount ?? 0) - total(shares)) * 100) / 100;
   const debts = shares.filter((s) => s.id !== f.paid_by && s.amount > 0);
+  const client = !splitting && !f.personal_for ? projects.find((p) => p.id === f.project_id) : undefined;
   // What will be left between the two once this transfer is saved.
   const after = moving && amount && f.from_id && f.to_id && !f.to_keep && pairs(ledger(expenses, [...transfers.filter((t) => t.id !== oldMove?.id),
     { id: "", amount, from_id: f.from_id, to_id: f.to_id, moved_on: f.spent_on, note: "", to_keep: false, receipt: null }], company)).find((p) => [p.owes, p.to].includes(f.from_id) && [p.owes, p.to].includes(f.to_id));
@@ -105,7 +107,7 @@ export default function ExpenseForm({ partners, expenses, transfers, old, oldMov
       const many = shares.length > 1; // one person ticked is the same as personal for that person
       await saveExpense({
         amount, spent_on: f.spent_on, reason, category: f.category, paid_by: f.paid_by, receipt: old?.receipt ?? null,
-        personal_for: splitting ? (many ? null : shares[0].id) : f.personal_for, split: many ? shares : [],
+        personal_for: splitting ? (many ? null : shares[0].id) : f.personal_for, split: many ? shares : [], project_id: splitting || f.personal_for ? null : f.project_id || null,
       }, picture, old);
       localStorage.setItem(PAYER, f.paid_by);
       saved(`${rupees(amount)} for ${reason} is saved.`, false);
@@ -171,6 +173,18 @@ export default function ExpenseForm({ partners, expenses, transfers, old, oldMov
             {partners.filter((p) => !p.is_company || p.id === f.personal_for).map((p) => <button type="button" key={p.id} aria-pressed={!splitting && f.personal_for === p.id} onClick={() => { setSplitting(false); set({ personal_for: p.id }); }}>{p.name}, personal</button>)}
             {people.length > 1 && <button type="button" aria-pressed={splitting} onClick={() => { setSplitting(true); setError(""); }}>Split between us</button>}
           </div>
+          {!splitting && !f.personal_for && (projects.length > 0 ? (
+            <label>Client project (optional)
+              <select value={f.project_id} onChange={(e) => set({ project_id: e.target.value })}>
+                <option value="">Not for a client</option>
+                {(["live", "paused", "done"] as const).map((s) => {
+                  const list = projects.filter((p) => p.status === s).sort((a, b) => clientLabel(a).localeCompare(clientLabel(b)));
+                  return list.length > 0 && <optgroup key={s} label={STATUS[s]}>{list.map((p) => <option key={p.id} value={p.id}>{clientLabel(p)}</option>)}</optgroup>;
+                })}
+              </select>
+            </label>
+          ) : <p className="hint">Add a client in Projects, and you can choose them here.</p>)}
+          {client && !!amount && <p className="notice" role="status">The cost of {client.name} will be {rupees(sum([...costsOf(client.id, expenses).filter((e) => e.id !== old?.id), { amount }]))}.</p>}
           {splitting && (
             <div className="sharing">
               <div className="switch wide" role="group" aria-label="How to split">

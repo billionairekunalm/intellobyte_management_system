@@ -50,8 +50,8 @@ function Office({ email }: { email?: string }) {
     const asked = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("tab");
     return asked && asked in TABS ? (asked as Tab) : "home";
   });
-  const [adding, setAdding] = useState(false); // Home's "Add expense" opens the form straight away
-  const go = (t: Tab, add = false) => { setTab(t); setAdding(add); history.replaceState(null, "", `?tab=${t}`); window.scrollTo(0, 0); };
+  const [adding, setAdding] = useState<boolean | string>(false); // opens the expense form straight away; a string is the project it is for
+  const go = (t: Tab, add: boolean | string = false) => { setTab(t); setAdding(add); history.replaceState(null, "", `?tab=${t}`); window.scrollTo(0, 0); };
 
   async function refresh() {
     try {

@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { message, supabase } from "../lib/client.ts";
-import { parseAmount, rupees } from "../lib/expenses.ts";
+import { parseAmount, rupees, type Expense } from "../lib/expenses.ts";
 import { longDate, today } from "../lib/letter.ts";
-import { byName, daysAway, GROUPS, groupOf, loginsOf, overdue, pending, phoneDigits, received, schedule, STATUS, sum, unpaid, type Payment, type Project } from "../lib/projects.ts";
+import { byName, costsOf, daysAway, GROUPS, groupOf, loginsOf, overdue, pending, phoneDigits, profit, received, schedule, STATUS, sum, unpaid, type Payment, type Project } from "../lib/projects.ts";
+import { loadExpenses } from "../lib/receipts.ts";
 import { webLink } from "../lib/vault.ts";
 import AccountForm from "./account-form";
+import { DateTile } from "./date-tile";
 import { Art, Icon } from "./icons";
 import ProjectForm, { type Draft } from "./project-form";
 import { copyText, Login, UnlockForm, type Note, type Saved, type Vault } from "./vault";
@@ -21,8 +23,11 @@ export async function loadProjects(): Promise<Project[]> {
 
 type Open = { form: "project"; old?: Project; status?: Project["status"] } | { form: "login"; project: Project; old?: Saved } | { form: "attach"; project: Project };
 
-export default function Projects({ vault, go }: { vault: Vault; go: (tab: "accounts") => void }) {
+type Go = (tab: "accounts" | "expenses", add?: string) => void;
+
+export default function Projects({ vault, go }: { vault: Vault; go: Go }) {
   const [projects, setProjects] = useState<Project[]>();
+  const [expenses, setExpenses] = useState<Expense[]>(); // only the ones for a client; missing when they did not load
   const [open, setOpen] = useState<Open>();
   const [shown, setShown] = useState<string>(); // the project whose details are open
   const [status, setStatus] = useState<Project["status"] | "">("live");
@@ -32,7 +37,10 @@ export default function Projects({ vault, go }: { vault: Vault; go: (tab: "accou
   const [busy, setBusy] = useState(false);
   const fail = (e: unknown) => setNote({ text: message(e), bad: true });
   const refresh = async () => setProjects(await loadProjects());
-  useEffect(() => { refresh().catch(fail); }, []);
+  useEffect(() => {
+    refresh().catch(fail);
+    loadExpenses().then((l) => setExpenses(l.filter((e) => e.project_id)), (e) => setNote({ text: `Project costs did not load: ${message(e)}`, bad: true }));
+  }, []);
 
   /** Throws when it was not saved, so an open form keeps everything typed in it. */
   async function save(p: Draft, old?: Project) {
@@ -76,7 +84,7 @@ export default function Projects({ vault, go }: { vault: Vault; go: (tab: "accou
   }
 
   async function remove(p: Project) {
-    if (!confirm(`Delete ${p.name} and its payment record? This cannot be undone. Its logins stay in Accounts.`)) return;
+    if (!confirm(`Delete ${p.name} and its payment record? This cannot be undone. Its logins stay in Accounts${expenses && costsOf(p.id, expenses).length ? ", and its costs stay in Expenses without a client" : ""}.`)) return;
     const { error } = await supabase.from("projects").delete().eq("id", p.id);
     if (error) return fail(error);
     setNote({ text: `${p.name} is deleted.` });
@@ -122,6 +130,7 @@ export default function Projects({ vault, go }: { vault: Vault; go: (tab: "accou
           <p>Total revenue</p>
           <p className="huge" style={{ "--n": rupees(all).length } as React.CSSProperties}>{rupees(all)}</p>
           <p>from {projects.length} project{projects.length === 1 ? "" : "s"}</p>
+          {!!expenses?.length && <p>Project costs <b>{rupees(sum(expenses))}</b><br />Received after costs <b>{rupees((Math.round(got * 100) - Math.round(sum(expenses) * 100)) / 100)}</b></p>}
         </div>
         <div className="flow">
           <h2>{left > 0 ? <><span>{Math.floor((got / all) * 100)}% received</span><span>{rupees(left)} still to receive</span></> : all > 0 ? "Every payment is in" : "No amounts added yet"}</h2>
@@ -152,7 +161,7 @@ export default function Projects({ vault, go }: { vault: Vault; go: (tab: "accou
           <section key={g} className={`money-group ${g}`}>
             <div className="head"><h2>{GROUPS[g]} <span>{items.length}</span></h2>{n > 0 && <b>{rupees(n)}</b>}</div>
             {items.map((p) => (
-              <ProjectRow key={p.id} p={p} open={shown === p.id} busy={busy} vault={vault}
+              <ProjectRow key={p.id} p={p} costs={expenses && costsOf(p.id, expenses)} open={shown === p.id} busy={busy} vault={vault}
                 toggle={() => setShown(shown === p.id ? undefined : p.id)} pay={(i) => pay(p, i)} receive={(amount, date) => receive(p, amount, date)} finish={() => finish(p)} remove={() => remove(p)} edit={() => { setNote(undefined); setOpen({ form: "project", old: p }); }}
                 addLogin={(old) => { setNote(undefined); setOpen({ form: "login", project: p, old }); }} attach={() => setOpen({ form: "attach", project: p })}
                 copy={async (text, what) => setNote(await copyText(text, what))} go={go} />
@@ -170,9 +179,9 @@ export default function Projects({ vault, go }: { vault: Vault; go: (tab: "accou
 const short = (date: string) => longDate(date).replace(/ (\w{3})\w* /, " $1 ").replace(` ${today().slice(0, 4)}`, "");
 const state = (x: Payment) => (x.paid_on ? "paid" : x.due_on && x.due_on < today() ? "late" : "due");
 
-function ProjectRow({ p, open, busy, vault, toggle, pay, receive, finish, edit, remove, addLogin, attach, copy, go }: {
-  p: Project; open: boolean; busy: boolean; vault: Vault; toggle: () => void; pay: (index: number) => void; receive: (amount: number, date: string) => Promise<boolean>; finish: () => void; edit: () => void; remove: () => void;
-  addLogin: (old?: Saved) => void; attach: () => void; copy: (text: string, what: string) => void; go: (tab: "accounts") => void;
+function ProjectRow({ p, costs, open, busy, vault, toggle, pay, receive, finish, edit, remove, addLogin, attach, copy, go }: {
+  p: Project; costs?: Expense[]; open: boolean; busy: boolean; vault: Vault; toggle: () => void; pay: (index: number) => void; receive: (amount: number, date: string) => Promise<boolean>; finish: () => void; edit: () => void; remove: () => void;
+  addLogin: (old?: Saved) => void; attach: () => void; copy: (text: string, what: string) => void; go: Go;
 }) {
   const row = useRef<HTMLElement>(null);
   const day = today(), phone = phoneDigits(p.client_phone), link = webLink(p.link), logins = loginsOf(p, vault.list);
@@ -185,6 +194,7 @@ function ProjectRow({ p, open, busy, vault, toggle, pay, receive, finish, edit, 
         <div className="name">
           <h3><button aria-expanded={open} aria-label={`${open ? "Close" : "Open"} ${p.name}`} onClick={toggle}>{p.name}</button>{p.status !== "live" && <em>{STATUS[p.status]}</em>}</h3>
           <small>{[p.client_name, p.handled_by && `${p.client_name ? "handled" : "Handled"} by ${p.handled_by}`].filter(Boolean).join(", ") || "No client name"}</small>
+          {!!costs?.length && <small>Cost {rupees(sum(costs))}</small>}
         </div>
         {p.amount > 0 && (
           <>
@@ -226,6 +236,22 @@ function ProjectRow({ p, open, busy, vault, toggle, pay, receive, finish, edit, 
                 </li>
               ))}
             </ul>
+            {costs && (
+              <>
+                <div className="head"><h2>Costs</h2><div className="actions"><button className="dark" onClick={() => go("expenses", p.id)} aria-label={`Add a cost for ${p.name}`}>Add cost</button></div></div>
+                {costs.length > 0 ? (
+                  <>
+                    <dl className="profit">
+                      <div><dt>Received</dt><dd>{rupees(received(p))}</dd></div><div><dt>Cost</dt><dd>{rupees(sum(costs))}</dd></div>
+                      <div className={profit(p, costs) < 0 ? "loss" : ""}><dt>{profit(p, costs) < 0 ? "Loss so far" : "Profit so far"}</dt><dd>{rupees(Math.abs(profit(p, costs)))}</dd></div>
+                    </dl>
+                    <ul className="entries" aria-label={`Costs of ${p.name}`}>
+                      {costs.map((e) => <li key={e.id}><DateTile date={e.spent_on} category={e.category} /><div><b>{e.reason}</b><small>{e.category}</small></div><b className="sum">{rupees(e.amount)}</b></li>)}
+                    </ul>
+                  </>
+                ) : <p className="hint">No costs yet. Choose this client when you add an expense, and it shows here.</p>}
+              </>
+            )}
             {p.client_phone && <p>Client number <b>{p.client_phone}</b></p>}
             {p.notes && <p className="written">{p.notes}</p>}
             <div className="actions"><button onClick={edit} aria-label={`Edit ${p.name}`}>Edit project</button>{p.status !== "done" && <button disabled={busy} onClick={finish}>Mark finished</button>}<button className="danger" onClick={remove} aria-label={`Delete ${p.name}`}>Delete</button></div>

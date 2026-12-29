@@ -17,7 +17,7 @@ async function loadAll<T>(table: "expenses" | "transfers", columns: string, date
   }
 }
 
-export const loadExpenses = () => loadAll<Expense>("expenses", "id, amount, spent_on, reason, category, paid_by, personal_for, split, receipt", "spent_on");
+export const loadExpenses = () => loadAll<Expense>("expenses", "id, amount, spent_on, reason, category, paid_by, personal_for, split, project_id, receipt", "spent_on");
 export const loadTransfers = () => loadAll<Transfer>("transfers", "id, amount, moved_on, from_id, to_id, note, to_keep, receipt", "moved_on");
 
 /** Shrinks a screenshot to a small JPEG before upload. */

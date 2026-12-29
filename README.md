@@ -5,7 +5,7 @@ Copy `.env.example` to `.env.local` and fill in your Supabase URL and publishabl
 - **Roles and descriptions:** `lib/roles.ts` (or add your own inside the app; those are stored in Supabase)
 - **Letter wording, positions and PDF:** `lib/letter.ts`
 - **Letterhead artwork:** `public/letter/` (the PDF prints; the PNG is the on-screen preview, so replace both together)
-- **Database tables and access rules:** `supabase/schema.sql` (letters), then `supabase/expenses.sql` and `supabase/expenses-2.sql` (expenses, splits and transfers), `supabase/accounts.sql` (accounts vault) and `supabase/projects.sql`, then `supabase/projects-2.sql` (projects). Run each once in the Supabase SQL Editor.
+- **Database tables and access rules:** `supabase/schema.sql` (letters), then `supabase/expenses.sql` and `supabase/expenses-2.sql` (expenses, splits and transfers), `supabase/accounts.sql` (accounts vault) and `supabase/projects.sql`, then `supabase/projects-2.sql` (projects), and last `supabase/expenses-3.sql` (project costs). Run each once in the Supabase SQL Editor.
 - **Expenses:** `app/expenses.tsx`, `app/expense-form.tsx`, `app/between.tsx` (transfers and who owes whom), `lib/expenses.ts`, `lib/balance.ts`. Categories are in `lib/expenses.ts`.
 - **Projects:** `app/projects.tsx`, `app/project-form.tsx`, `lib/projects.ts`. A project shows every login that has its name in Accounts, plus the ones attached by hand.
 - **Accounts vault:** `app/vault.tsx`, `app/accounts.tsx`, `app/account-form.tsx`, `lib/vault.ts`. Encrypted in the browser with the vault password; the database holds only sealed text. If both the vault password and the recovery code are lost, the accounts cannot be recovered by anyone.

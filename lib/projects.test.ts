@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { daysAway, loginsOf, pending, phoneDigits, groupOf, overdue, received, schedule, split, sum, unpaid, type Project } from "./projects.ts";
+import type { Expense } from "./expenses.ts";
+import { clientLabel, costsOf, profit, daysAway, loginsOf, pending, phoneDigits, groupOf, overdue, received, schedule, split, sum, unpaid, type Project } from "./projects.ts";
 
 const project = (p: Partial<Project>): Project =>
   ({ id: "", rev: 1, name: "", handled_by: "", finished_on: null, plan: "parts", client_name: "", client_phone: "", link: "", notes: "", status: "live", amount: 0, ends_on: null, payments: [], accounts: [], ...p });
@@ -57,4 +58,14 @@ test("phone numbers", () => {
 test("logins of a project", () => {
   const list = [{ id: "1", project: " clinic app " }, { id: "2", project: "" }, { id: "3", project: "Shop" }];
   assert.deepEqual(loginsOf({ name: "Clinic App", accounts: ["2", "gone"] }, list).map((a) => a.id), ["1", "2"]);
+});
+
+test("project costs", () => {
+  const cost = (amount: number, project_id: string | null) => ({ amount, project_id }) as Expense;
+  const all = [cost(1000.1, "a"), cost(500.2, "a"), cost(70, "b"), cost(9, null)];
+  const p = project({ amount: 5000, payments: [{ amount: 2000, due_on: "", paid_on: "2026-12-01" }, { amount: 3000, due_on: "", paid_on: null }] });
+  assert.equal(sum(costsOf("a", all)), 1500.3);
+  assert.equal(profit(p, costsOf("a", all)), 499.7); // only money already received counts
+  assert.equal(profit({ payments: [] }, costsOf("b", all)), -70);
+  assert.deepEqual([clientLabel({ name: "Shop", client_name: "Meera" }), clientLabel({ name: "Shop", client_name: "" })], ["Meera, Shop", "Shop"]);
 });

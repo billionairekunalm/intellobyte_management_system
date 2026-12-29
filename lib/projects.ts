@@ -1,3 +1,4 @@
+import type { Expense } from "./expenses.ts";
 import { addMonths } from "./letter.ts";
 
 export type Payment = { amount: number; due_on: string; paid_on: string | null }; // dates are yyyy-mm-dd, due_on may be ""
@@ -19,6 +20,11 @@ const paise = (n: number) => Math.round(n * 100);
 export const sum = (list: { amount: number }[]) => list.reduce((s, p) => s + paise(p.amount), 0) / 100;
 export const received = (p: Pick<Project, "payments">) => sum(p.payments.filter((x) => x.paid_on));
 export const pending = (p: Pick<Project, "amount" | "payments">) => (paise(p.amount) - paise(received(p))) / 100;
+
+/** What was spent on a project, and what is left of the money received so far. */
+export const costsOf = (id: string, expenses: Expense[]) => expenses.filter((e) => e.project_id === id);
+export const profit = (p: Pick<Project, "payments">, costs: Expense[]) => (paise(received(p)) - paise(sum(costs))) / 100;
+export const clientLabel = (p: Pick<Project, "name" | "client_name">) => (p.client_name ? `${p.client_name}, ${p.name}` : p.name);
 
 /** Equal monthly parts in whole rupees. The last part takes what is left over. */
 export function split(total: number, parts: number, first: string): Payment[] {

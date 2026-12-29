@@ -244,6 +244,9 @@ textarea { font: 17px/1.45 Tinos, serif; resize: vertical; margin: 10px 0; }
 .tools .dark { background: var(--ink); color: #fff; min-height: 50px; }
 .more input { background: #fff; }
 .hello > div > button:not(.primary) { background: #f4ead7; }
+.profit { display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 0; padding: 14px 18px; border-radius: 18px; background: var(--card); font-variant-numeric: tabular-nums; }
+.profit dt { font-size: 14.5px; color: var(--soft); } .profit dd { margin: 0; font-size: 19px; font-weight: 800; }
+.profit .loss dd { color: var(--bad); }
 /* one block for each instalment, as wide as its share of the money */
 .parts { flex-basis: 100%; display: flex; gap: 4px; height: 16px; margin: 0 0 5px; }
 .parts i { flex-basis: 0; min-width: 9px; border-radius: 5px; background: #dccba6; }

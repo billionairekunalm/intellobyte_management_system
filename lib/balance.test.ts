@@ -4,7 +4,7 @@ import { ledger, pairs, splitEqually } from "./balance.ts";
 import { filterExpenses, NO_FILTERS, sharesOf, total, type Expense, type Transfer } from "./expenses.ts";
 
 const [K, P, C] = ["kunal", "pranav", "company"];
-const spend = (amount: number, paid_by: string, more: Partial<Expense> = {}): Expense => ({ id: "", amount, paid_by, spent_on: "2026-12-01", reason: "x", category: "Food", personal_for: null, split: [], receipt: null, ...more });
+const spend = (amount: number, paid_by: string, more: Partial<Expense> = {}): Expense => ({ id: "", amount, paid_by, spent_on: "2026-12-01", reason: "x", category: "Food", personal_for: null, split: [], project_id: null, receipt: null, ...more });
 const move = (amount: number, from_id: string, to_id: string, more: Partial<Transfer> = {}): Transfer => ({ id: "", amount, from_id, to_id, moved_on: "2026-12-02", note: "", to_keep: false, receipt: null, ...more });
 const left = (e: Expense[], t: Transfer[] = [], company?: string) => pairs(ledger(e, t, company)).map((p) => [p.owes, p.to, p.sum]);
 

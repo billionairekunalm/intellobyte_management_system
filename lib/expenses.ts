@@ -9,6 +9,7 @@ export type Expense = {
   paid_by: string;
   personal_for: string | null; // one partner; null for the company or a split
   split: Share[]; // each person's part, or empty
+  project_id: string | null; // the client's project this was a cost of; company expenses only
   receipt: string | null;
 };
 
@@ -30,7 +31,7 @@ export function parseAmount(value: string): number | undefined {
 }
 
 export const rupees = (n: number) =>
-  `₹${n.toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+  `${n < 0 ? "−" : ""}₹${Math.abs(n).toLocaleString("en-IN", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 
 /** Adds in whole paise, so 0.1 + 0.2 is exactly 0.3. */
 export const total = (list: { amount: number }[]) => list.reduce((sum, e) => sum + Math.round(e.amount * 100), 0) / 100;
@@ -42,6 +43,7 @@ export type Filters = {
   paidBy: string;
   spentFor: string; // "", "company", "personal" or a partner id
   category: string;
+  project: string; // "", "any" or a project id
   query: string;
 };
 
@@ -52,6 +54,7 @@ export function filterExpenses(list: Expense[], f: Filters): Expense[] {
     (!f.paidBy || e.paid_by === f.paidBy) &&
     (!f.spentFor || (f.spentFor === "company" ? !sharesOf(e).length : f.spentFor === "personal" ? !!sharesOf(e).length : sharesOf(e).some((s) => s.id === f.spentFor))) &&
     (!f.category || e.category === f.category) &&
+    (!f.project || (f.project === "any" ? !!e.project_id : e.project_id === f.project)) &&
     (!q || `${e.reason} ${e.category} ${e.amount}`.toLowerCase().includes(q)));
 }
 
@@ -64,7 +67,7 @@ export function periods(list: Expense[], today: string) {
 export const monthName = (month: string) =>
   new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
-export const NO_FILTERS: Filters = { period: "", from: "", to: "", paidBy: "", spentFor: "", category: "", query: "" };
+export const NO_FILTERS: Filters = { period: "", from: "", to: "", paidBy: "", spentFor: "", category: "", project: "", query: "" };
 
 export const byCategory = (list: Expense[]) =>
   [...new Set(list.map((e) => e.category))].map((category) => ({ category, sum: total(list.filter((e) => e.category === category)) })).sort((a, b) => b.sum - a.sum);

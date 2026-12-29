@@ -4,28 +4,31 @@ import { message, supabase } from "../lib/client.ts";
 import { ledger, pairs } from "../lib/balance.ts";
 import { bars, byCategory, CATEGORIES, filterExpenses, monthName, NO_FILTERS, periods, rupees, sharesOf, total, type Expense, type Filters, type Partner, type Transfer } from "../lib/expenses.ts";
 import { longDate, today } from "../lib/letter.ts";
+import { clientLabel, type Project } from "../lib/projects.ts";
 import { deleteEntry, dropShared, loadExpenses, loadTransfers, receiptUrl, sharedReceipts } from "../lib/receipts.ts";
 import Bars from "./bars";
 import Between, { type Move } from "./between";
 import { categoryColour, COLOURS, DateTile } from "./date-tile";
 import ExpenseForm from "./expense-form";
 import { Art, Icon } from "./icons";
+import { loadProjects } from "./projects";
 
-type Open = { old?: Expense; oldMove?: Transfer; move?: Partial<Move>; shared?: { key: string; picture: Blob } };
+type Open = { project?: string; old?: Expense; oldMove?: Transfer; move?: Partial<Move>; shared?: { key: string; picture: Blob } };
 
 const explain = (e: unknown) =>
   e && typeof e === "object" && "code" in e && e.code === "PGRST205"
     ? "The expense tracker is not switched on in Supabase yet. Run supabase/expenses.sql in the SQL Editor, then refresh this page."
     : e && typeof e === "object" && "code" in e && e.code === "42703"
-      ? "Expenses need a small update in Supabase. Run supabase/expenses-2.sql in the SQL Editor, then refresh this page."
+      ? "Expenses need a small update in Supabase. Run supabase/expenses-3.sql in the SQL Editor, then refresh this page."
       : message(e);
 
 /** Lets the stylesheet shrink a long amount so it stays on one line. */
 const fit = (text: string) => ({ "--n": text.length }) as React.CSSProperties;
 
-export default function Expenses({ adding }: { adding: boolean }) {
+export default function Expenses({ adding }: { adding: boolean | string }) {
   const [partners, setPartners] = useState<Partner[]>();
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
   const [between, setBetween] = useState(false); // the "Who owes whom" view
   const [waiting, setWaiting] = useState<{ key: string; picture: Blob }[]>([]);
@@ -34,11 +37,12 @@ export default function Expenses({ adding }: { adding: boolean }) {
   const [note, setNote] = useState<{ text: string; bad?: boolean }>();
 
   async function refresh() {
-    const [people, list, moves] = await Promise.all([supabase.from("partners").select("id, name, is_company").order("created_at"), loadExpenses(), loadTransfers()]);
+    const [people, list, moves, clients] = await Promise.all([supabase.from("partners").select("id, name, is_company").order("created_at"), loadExpenses(), loadTransfers(), loadProjects()]);
     if (people.error) throw people.error;
     setPartners(people.data);
     setExpenses(list);
     setTransfers(moves);
+    setProjects(clients);
     return people.data as Partner[];
   }
   const fail = (e: unknown) => setNote({ text: explain(e), bad: true });
@@ -46,7 +50,7 @@ export default function Expenses({ adding }: { adding: boolean }) {
   useEffect(() => {
     Promise.all([refresh(), sharedReceipts()]).then(([people, shots]) => {
       setWaiting(shots);
-      if (people.length && (shots.length || adding)) setOpen({ shared: shots[0] });
+      if (people.length && (shots.length || adding)) setOpen({ shared: shots[0], project: typeof adding === "string" ? adding : undefined });
     }).catch(fail);
   }, []);
 
@@ -117,11 +121,12 @@ export default function Expenses({ adding }: { adding: boolean }) {
   const owing = balance.filter((p) => p.sum > 0 && p.owes !== account && p.to !== account);
   const start = (o: Open) => { setNote(undefined); setOpen(o); };
   const list = (ids: string[]) => ids.map(name).join(", ").replace(/, ([^,]*)$/, " and $1");
-  const forWhom = (e: Expense) => (e.split.length ? `split between ${list(e.split.map((s) => s.id))}` : e.personal_for ? `personal for ${name(e.personal_for)}` : "for the company");
+  const client = (id: string | null) => projects.find((p) => p.id === id);
+  const forWhom = (e: Expense) => (e.split.length ? `split between ${list(e.split.map((s) => s.id))}` : e.personal_for ? `personal for ${name(e.personal_for)}` : client(e.project_id) ? `for ${clientLabel(client(e.project_id)!)}` : "for the company");
   const { months, years } = periods(expenses, today());
   const set = (k: keyof Filters) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const categories = byCategory(shown);
-  const extra = [f.paidBy, f.spentFor, f.category].filter(Boolean).length;
+  const extra = [f.paidBy, f.spentFor, f.category, f.project].filter(Boolean).length;
 
   const people = (
     <div className="people">
@@ -141,7 +146,7 @@ export default function Expenses({ adding }: { adding: boolean }) {
     </div>
   );
 
-  const form = open && <ExpenseForm key={open.shared?.key ?? open.old?.id ?? open.oldMove?.id ?? "new"} partners={partners} expenses={expenses} transfers={transfers} old={open.old} oldMove={open.oldMove} move={open.move} shared={open.shared?.picture} close={() => setOpen(undefined)} saved={saved} />;
+  const form = open && <ExpenseForm key={open.shared?.key ?? open.old?.id ?? open.oldMove?.id ?? "new"} partners={partners} projects={projects} project={open.project} expenses={expenses} transfers={transfers} old={open.old} oldMove={open.oldMove} move={open.move} shared={open.shared?.picture} close={() => setOpen(undefined)} saved={saved} />;
 
   if (!partners.length) return (
     <section className="hello coral">
@@ -223,6 +228,11 @@ export default function Expenses({ adding }: { adding: boolean }) {
                 <label>Category
                   <select value={f.category} onChange={set("category")}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
                 </label>
+                {projects.length > 0 && (
+                  <label>Client project
+                    <select value={f.project} onChange={set("project")}><option value="">With and without a client</option><option value="any">All clients</option>{projects.map((p) => <option key={p.id} value={p.id}>{clientLabel(p)}</option>)}</select>
+                  </label>
+                )}
               </div>
             </details>
           </div>
