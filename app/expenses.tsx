@@ -8,10 +8,11 @@ import { clientLabel, type Project } from "../lib/projects.ts";
 import { deleteEntry, dropShared, loadExpenses, loadTransfers, receiptUrl, sharedReceipts } from "../lib/receipts.ts";
 import Bars from "./bars";
 import Between, { type Move } from "./between";
-import { categoryColour, COLOURS, DateTile } from "./date-tile";
+import { categoryColour, clientOptions, COLOURS, DateTile } from "./date-tile";
 import ExpenseForm from "./expense-form";
 import { Art, Icon } from "./icons";
 import { loadProjects } from "./projects";
+import { DatePick, Pick } from "./pickers";
 
 type Open = { project?: string; old?: Expense; oldMove?: Transfer; move?: Partial<Move>; shared?: { key: string; picture: Blob } };
 
@@ -124,10 +125,11 @@ export default function Expenses({ adding }: { adding: boolean | string }) {
   const client = (id: string | null) => projects.find((p) => p.id === id);
   const forWhom = (e: Expense) => (e.split.length ? `split between ${list(e.split.map((s) => s.id))}` : e.personal_for ? `personal for ${name(e.personal_for)}` : client(e.project_id) ? `for ${clientLabel(client(e.project_id)!)}` : "for the company");
   const { months, years } = periods(expenses, today());
-  const set = (k: keyof Filters) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  const set = (k: keyof Filters) => (value: string) => setF({ ...f, [k]: value });
   const categories = byCategory(shown);
   const extra = [f.paidBy, f.spentFor, f.category, f.project].filter(Boolean).length;
 
+  const payers = partners.map((p) => ({ value: p.id, label: p.name }));
   const people = (
     <div className="people">
       {partners.map((p) => (
@@ -139,9 +141,7 @@ export default function Expenses({ adding }: { adding: boolean | string }) {
         <input name="name" aria-label="New partner name" placeholder="Partner name" maxLength={60} required /><button>Add</button>
       </form>
       {partners.length > 1 && (
-        <label>Which one is the company’s own account?
-          <select value={partners.find((p) => p.is_company)?.id ?? ""} onChange={(e) => chooseCompany(e.target.value)}><option value="">None of them</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        </label>
+        <Pick label="Which one is the company’s own account?" value={partners.find((p) => p.is_company)?.id ?? ""} onChange={chooseCompany} options={[{ value: "", label: "None of them" }, ...payers]} />
       )}
     </div>
   );
@@ -172,14 +172,10 @@ export default function Expenses({ adding }: { adding: boolean | string }) {
           <button className="primary" onClick={() => start({})}><Icon name="plus" />Add expense</button>
         </div>
         <div className="figure">
-          <label className="period"><span className="sr">Period</span>
-            <select value={f.period} onChange={set("period")}>
-              <option value="">All time</option>
-              <optgroup label="Month">{months.map((m) => <option key={m} value={m}>{monthName(m)}</option>)}</optgroup>
-              <optgroup label="Year">{years.map((y) => <option key={y}>{y}</option>)}</optgroup>
-              <option value="custom">Choose dates</option>
-            </select>
-          </label>
+          <Pick label="Period" hide className="period" value={f.period} onChange={set("period")} options={[
+            { value: "", label: "All time" }, { value: "custom", label: "Choose dates" },
+            ...months.map((m) => ({ value: m, label: monthName(m), group: "Month" })), ...years.map((y) => ({ value: y, label: y, group: "Year" })),
+          ]} />
           <p className="huge" style={fit(rupees(total(shown)))}>{rupees(total(shown))}</p>
           <p>Company <b>{rupees(total(company(shown)))}</b><br />Personal <b>{rupees(total(personal(shown)))}</b></p>
           {partners.some((p) => p.id === f.spentFor) && <p>{name(f.spentFor)}’s own part <b>{rupees(total(shown.flatMap(sharesOf).filter((s) => s.id === f.spentFor)))}</b></p>}
@@ -187,7 +183,7 @@ export default function Expenses({ adding }: { adding: boolean | string }) {
         <Bars data={bars(shown, f.period, today())} />
         <Art name="money" />
       </section>
-      {f.period === "custom" && <div className="two dates"><label>From<input type="date" value={f.from} onChange={set("from")} /></label><label>To<input type="date" value={f.to} min={f.from} onChange={set("to")} /></label></div>}
+      {f.period === "custom" && <div className="two dates"><DatePick label="From" value={f.from} max={f.to} clear onChange={(from) => setF({ ...f, from })} /><DatePick label="To" value={f.to} min={f.from} clear onChange={(to) => setF({ ...f, to })} /></div>}
       {alert}
       {owing.length > 0 && <button className="owing" onClick={() => { setBetween(true); window.scrollTo(0, 0); }}><span>{owing.slice(0, 2).map((p) => <span key={p.owes + p.to}><b>{name(p.owes)}</b> owes <b>{name(p.to)}</b> <b className="keep">{rupees(p.sum)}</b></span>)}{owing.length > 2 && <span>and {owing.length - 2} more</span>}</span><Icon name="arrow" /></button>}
       {waiting.length > 0 && !open && (
@@ -212,27 +208,14 @@ export default function Expenses({ adding }: { adding: boolean | string }) {
       <div className="split">
         <section className="card">
           <div className="find">
-            <label><span className="sr">Search expenses</span><input type="search" value={f.query} onChange={set("query")} placeholder="Search reason or amount" /></label>
+            <label><span className="sr">Search expenses</span><input type="search" value={f.query} onChange={(e) => setF({ ...f, query: e.target.value })} placeholder="Search reason or amount" /></label>
             <details open={extra > 0 || undefined}>
               <summary>Filters{extra > 0 && ` (${extra} on)`}</summary>
               <div className="filters">
-                <label>Paid by
-                  <select value={f.paidBy} onChange={set("paidBy")}><option value="">Everyone</option>{partners.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-                </label>
-                <label>For
-                  <select value={f.spentFor} onChange={set("spentFor")}>
-                    <option value="">Company and personal</option><option value="company">Company</option><option value="personal">All personal</option>
-                    {partners.map((p) => <option key={p.id} value={p.id}>{p.name}, personal</option>)}
-                  </select>
-                </label>
-                <label>Category
-                  <select value={f.category} onChange={set("category")}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
-                </label>
-                {projects.length > 0 && (
-                  <label>Client project
-                    <select value={f.project} onChange={set("project")}><option value="">With and without a client</option><option value="any">All clients</option>{projects.map((p) => <option key={p.id} value={p.id}>{clientLabel(p)}</option>)}</select>
-                  </label>
-                )}
+                <Pick label="Paid by" value={f.paidBy} onChange={set("paidBy")} options={[{ value: "", label: "Everyone" }, ...payers]} />
+                <Pick label="For" value={f.spentFor} onChange={set("spentFor")} options={[{ value: "", label: "Company and personal" }, { value: "company", label: "Company" }, { value: "personal", label: "All personal" }, ...payers.map((p) => ({ ...p, label: `${p.label}, personal` }))]} />
+                <Pick label="Category" value={f.category} onChange={set("category")} options={[{ value: "", label: "All categories" }, ...CATEGORIES.map((c) => ({ value: c, label: c, colour: categoryColour(c) }))]} />
+                {projects.length > 0 && <Pick label="Client project" value={f.project} onChange={set("project")} options={[{ value: "", label: "With and without a client" }, { value: "any", label: "All clients" }, ...clientOptions(projects)]} />}
               </div>
             </details>
           </div>

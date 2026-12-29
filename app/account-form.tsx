@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { message, supabase } from "../lib/client.ts";
 import { SERVICES, strongPassword, webLink, type Account } from "../lib/vault.ts";
 import type { Saved } from "./vault";
+import { Pick } from "./pickers";
 
 const VIA = ["Email and password", "Google", "GitHub", "Phone number", "Other"];
 const unique = (l: string[]) => [...new Set(l.filter(Boolean))].sort();
@@ -53,7 +54,7 @@ export default function AccountForm({ old, project = "", list, close, save }: { 
           <label>Project or client (optional)<input list="projects" value={f.project} maxLength={80} onChange={(e) => set({ project: e.target.value })} /></label>
         </div>
         <label>Email or username<input list="emails" value={f.email} maxLength={200} autoCapitalize="none" spellCheck={false} onChange={(e) => set({ email: e.target.value })} /></label>
-        <label>How do you sign in?<select value={f.via} onChange={(e) => set({ via: e.target.value })}>{VIA.map((v) => <option key={v}>{v}</option>)}</select></label>
+        <Pick label="How do you sign in?" value={f.via} onChange={(via) => set({ via })} options={VIA.map((v) => ({ value: v, label: v }))} />
         <label>Password<input className={mask} value={f.password} maxLength={500} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} onChange={(e) => set({ password: e.target.value })} /></label>
         <div className="chips">
           <button type="button" aria-pressed={shown} onClick={() => setShown(!shown)}>{shown ? "Hide password and keys" : "Show password and keys"}</button>

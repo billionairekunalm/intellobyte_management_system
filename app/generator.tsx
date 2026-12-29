@@ -6,6 +6,7 @@ import type { Role } from "../lib/roles.ts";
 import LetterSheet from "./letter-sheet";
 import Preview from "./preview";
 import RolePicker from "./role-picker";
+import { DatePick } from "./pickers";
 
 const STIPENDS = { none: "Not mentioned", monthly: "Fixed per month", performance: "Performance based" };
 const TITLES: Record<Step, string> = { student: "Student", role: "Role", period: "Internship period", stipend: "Stipend" };
@@ -60,7 +61,7 @@ export default function Generator({ roles, refresh }: { roles: Role[]; refresh: 
     setNote(undefined);
     if (missing.length || view.error) {
       const step = missing.length ? stepOf(missing[0]) : "role";
-      form.current?.querySelector<HTMLElement>(`.${step} :is(input, select, textarea)`)?.focus();
+      form.current?.querySelector<HTMLElement>(`.${step} :is(input, textarea, .pick)`)?.focus();
       return;
     }
     setBusy(true);
@@ -148,15 +149,15 @@ export default function Generator({ roles, refresh }: { roles: Role[]; refresh: 
               })}
             </div>
             <div className="two pair">
-              <label>From<input type="date" value={f.start_date} onChange={(e) => {
+              <DatePick label="From" value={f.start_date} ahead onChange={(start) => {
                 // Moving the start keeps the chosen length, so the end date never has to be worked out again.
-                const start = e.target.value, n = f.start_date && [1, 2, 3, 6, 12].find((n) => addMonths(f.start_date, n) === f.end_date);
+                const n = f.start_date && [1, 2, 3, 6, 12].find((n) => addMonths(f.start_date, n) === f.end_date);
                 setF({ ...f, start_date: start, end_date: start && n ? addMonths(start, n) : f.end_date }); setNote(undefined);
-              }} /></label>
-              <label>To<input type="date" value={f.end_date} min={f.start_date} onChange={set("end_date")} /></label>
+              }} />
+              <DatePick label="To" value={f.end_date} min={f.start_date} ahead onChange={(end_date) => { setF({ ...f, end_date }); setNote(undefined); }} />
             </div>
             <div className="two pair">
-              <label>Date on the letter<input type="date" value={f.issue_date} onChange={set("issue_date")} /></label>
+              <DatePick label="Date on the letter" value={f.issue_date} onChange={(issue_date) => { setF({ ...f, issue_date }); setNote(undefined); }} />
               {datesOk && <p className="lasts">The letter will say <b>{duration(f.start_date, f.end_date)}</b></p>}
             </div>
           </>

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import { ROLES, findRole, searchRoles, sameRole } from "./roles.ts";
-import { addMonths, createPdf, duration, embedFonts, fileName, layout, problems, stipendLine, withStipend, type Letter, stepOf } from "./letter.ts";
+import { addMonths, createPdf, duration, embedFonts, fileName, layout, monthDays, problems, shiftDays, stipendLine, withStipend, type Letter, stepOf } from "./letter.ts";
 import { parseCsv, parseDate, toRows } from "./bulk.ts";
 
 const assets = {
@@ -124,4 +124,10 @@ test("every problem is shown in the part of the form that fixes it", () => {
   const steps = (l: object) => problems({ ...empty, ...l }).map(stepOf);
   assert.deepEqual(steps({}), ["student", "student", "role", "period", "period", "period"]);
   assert.deepEqual(steps({ student_name: "A", email: "a@b.co", role_title: "X", issue_date: "2026-12-01", start_date: "2026-12-01", end_date: "2026-11-01" }), ["role", "period"]);
+});
+
+test("calendar days", () => {
+  assert.deepEqual([monthDays("2026-12").blanks, monthDays("2026-12").days.length], [2, 31]); // 1 December 2026 is a Tuesday
+  assert.deepEqual([monthDays("2028-02").days.at(-1), monthDays("2027-02").days.at(-1)], ["2028-02-29", "2027-02-28"]);
+  assert.deepEqual([shiftDays("2026-12-31", 1), shiftDays("2027-03-01", -1)], ["2027-01-01", "2027-02-28"]);
 });

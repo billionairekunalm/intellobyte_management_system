@@ -5,6 +5,7 @@ import { parseAmount, rupees } from "../lib/expenses.ts";
 import { addMonths, today } from "../lib/letter.ts";
 import { phoneDigits, PLANS, split, STATUS, sum, type Payment, type Project } from "../lib/projects.ts";
 import { webLink } from "../lib/vault.ts";
+import { DatePick } from "./pickers";
 
 export type Draft = Omit<Project, "id" | "rev">;
 type Row = { amount: string; due_on: string; paid_on: string | null };
@@ -77,7 +78,7 @@ export default function ProjectForm({ old, status = "live", people, close, save 
     if (next === "parts" && plan === "full" && !paid.length) setList(amount ? rows(split(amount, 2, today())) : [{ amount: "", due_on: "", paid_on: null }]);
     setPlan(next); touch();
   }
-  const paidOn = (r: Row, i: number) => <label>Paid on<input type="date" value={r.paid_on ?? ""} max={today()} onChange={(e) => edit(i, { paid_on: e.target.value })} /></label>;
+  const paidOn = (r: Row, i: number) => <DatePick label="Paid on" value={r.paid_on ?? ""} max={today()} onChange={(paid_on) => edit(i, { paid_on })} />;
 
   return (
     <dialog ref={dialog} className="card" aria-labelledby="project-title" onCancel={(e) => { e.preventDefault(); leave(); }}>
@@ -100,8 +101,8 @@ export default function ProjectForm({ old, status = "live", people, close, save 
         <div className="two">
           <label>Total amount (₹)<input name="amount" className="money" inputMode="decimal" value={f.amount} maxLength={14} placeholder="50000" onChange={set("amount")} /></label>
           {done
-            ? <label>Finished on<input name="finished" type="date" value={f.finished_on} onChange={set("finished_on")} /></label>
-            : <label>End date (approx.)<input name="ends" type="date" value={f.ends_on} onChange={set("ends_on")} /></label>}
+            ? <DatePick label="Finished on" value={f.finished_on} clear onChange={(finished_on) => { setF({ ...f, finished_on }); touch(); }} />
+            : <DatePick label="End date (approx.)" value={f.ends_on} ahead clear onChange={(ends_on) => { setF({ ...f, ends_on }); touch(); }} />}
         </div>
         <fieldset>
           <legend>{done ? "How did the client pay?" : "How will the client pay?"}</legend>
@@ -119,7 +120,7 @@ export default function ProjectForm({ old, status = "live", people, close, save 
               {list.map((r, i) => (
                 <div className="part" key={i}>
                   <label>{plan === "open" ? "Received" : `Instalment ${i + 1}`} (₹)<input inputMode="decimal" value={r.amount} maxLength={14} onChange={(e) => edit(i, { amount: e.target.value })} /></label>
-                  {r.paid_on !== null ? paidOn(r, i) : <label>Due date<input type="date" value={r.due_on} onChange={(e) => edit(i, { due_on: e.target.value })} /></label>}
+                  {r.paid_on !== null ? paidOn(r, i) : <DatePick label="Due date" value={r.due_on} ahead clear onChange={(due_on) => edit(i, { due_on })} />}
                   {plan === "parts" ? <label className="tick"><input type="checkbox" checked={r.paid_on !== null} onChange={(e) => edit(i, { paid_on: e.target.checked ? (done && r.due_on) || paidDate() : null })} />Paid</label> : <span />}
                   <button type="button" aria-label={`Remove ${plan === "open" ? "payment" : "instalment"} ${i + 1}`} onClick={() => { setList(list.filter((_, n) => n !== i)); touch(); }}>Remove</button>
                 </div>

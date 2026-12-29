@@ -5,6 +5,7 @@ import { download, getKit, message, saveLetters } from "../lib/client.ts";
 import { addMonths, createPdf, duration, fileName, layout, problems, stipendLine, today, withStipend, type Letter } from "../lib/letter.ts";
 import { findRole, type Role } from "../lib/roles.ts";
 import { Art } from "./icons";
+import { DatePick } from "./pickers";
 
 const SAMPLE =
   "Name,Email,Role,Start Date,End Date,Stipend\r\n" +
@@ -118,9 +119,9 @@ export default function Bulk({ roles, history }: { roles: Role[]; history: () =>
             <div className="five">
               <label>Role<input list="all-roles" value={d.role} onChange={(e) => setD({ ...d, role: e.target.value })} placeholder="Search" /></label>
               <label>Stipend<input list="stipends" maxLength={40} value={d.stipend} onChange={(e) => setD({ ...d, stipend: e.target.value })} placeholder="None" /></label>
-              <label>From<input type="date" value={d.start} onChange={(e) => setD({ ...d, start: e.target.value })} /></label>
-              <label>To<input type="date" value={d.end} onChange={(e) => setD({ ...d, end: e.target.value })} /></label>
-              <label>Date on the letters<input type="date" value={d.issue} onChange={(e) => setD({ ...d, issue: e.target.value })} /></label>
+              <DatePick label="From" value={d.start} ahead onChange={(start) => setD({ ...d, start })} />
+              <DatePick label="To" value={d.end} min={d.start} ahead onChange={(end) => setD({ ...d, end })} />
+              <DatePick label="Date on the letters" value={d.issue} ahead onChange={(issue) => setD({ ...d, issue })} />
             </div>
           </section>
           <section className="card">
@@ -153,8 +154,8 @@ function StudentRow({ r, d, letter, issues, edit, remove }: { r: Student; d: { r
         <label>Email<input type="email" value={r.email} onChange={(e) => edit("email", e.target.value)} /></label>
         <label>Role<input list="all-roles" value={r.role} placeholder={d.role} onChange={(e) => edit("role", e.target.value)} /></label>
         <label>Stipend<input list="stipends" maxLength={40} value={r.stipend} placeholder={d.stipend || "None"} onChange={(e) => edit("stipend", e.target.value)} /></label>
-        <label>From<input type="date" value={r.start || d.start} onChange={(e) => edit("start", e.target.value)} /></label>
-        <label>To<input type="date" value={r.end || d.end} onChange={(e) => edit("end", e.target.value)} /></label>
+        <DatePick label="From" value={r.start || d.start} ahead onChange={(v) => edit("start", v)} />
+        <DatePick label="To" value={r.end || d.end} min={r.start || d.start} ahead onChange={(v) => edit("end", v)} />
       </div>
       <button type="button" className="danger" onClick={remove}>Leave this student out</button>
     </details>

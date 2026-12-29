@@ -50,6 +50,14 @@ export const longDate = (d: string) =>
   utc(d).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 export const slashDate = (d: string) => d.split("-").reverse().join("/");
 
+/** The date n days later, or earlier when n is below zero. */
+export const shiftDays = (d: string, n: number) => new Date(Date.parse(d) + n * 86_400_000).toISOString().slice(0, 10);
+/** Every date of a month like "2026-12", and how many empty places come before the 1st when weeks start on Sunday. */
+export function monthDays(month: string) {
+  const [y, m] = month.split("-").map(Number);
+  return { blanks: new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), days: Array.from({ length: new Date(Date.UTC(y, m, 0)).getUTCDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, "0")}`) };
+}
+
 /** Local calendar date, not UTC (which is still "yesterday" until 5:30 am in India). */
 export const today = () => new Date().toLocaleDateString("en-CA");
 

@@ -11,6 +11,7 @@ Copy `.env.example` to `.env.local` and fill in your Supabase URL and publishabl
 - **Accounts vault:** `app/vault.tsx`, `app/accounts.tsx`, `app/account-form.tsx`, `lib/vault.ts`. Encrypted in the browser with the vault password; the database holds only sealed text. If both the vault password and the recovery code are lost, the accounts cannot be recovered by anyone.
 - **Reading screenshots:** `app/api/scan/route.ts` sends the picture to Google Gemini. It needs `GEMINI_API_KEY` in `.env.local` and in the host's environment variables (Vercel > Settings > Environment Variables).
 - **Sharing from GPay or PhonePe:** `app/manifest.ts` and `public/sw.js`. Works on Android after the live https site is installed from Chrome. iPhones do not support it; add the screenshot with the file button there.
+- **Lists and calendar:** `app/pickers.tsx`. Every dropdown and date box in the app uses these two.
 - **Look and drawings:** colours are at the top of `app/globals.css`. The drawings are in `public/art/`; replace a file to change one.
 - **Check everything:** `npm test`
 

@@ -6,6 +6,7 @@ import AccountForm from "./account-form";
 import { COLOURS } from "./date-tile";
 import { Art, Icon } from "./icons";
 import { copyText, Login, UnlockForm, useSubmit, type Note, type Saved, type Vault } from "./vault";
+import { Pick } from "./pickers";
 
 const newPassword = (value: (name: string) => string) => {
   const next = value("next");
@@ -80,9 +81,7 @@ export default function Accounts({ vault }: { vault: Vault }) {
       {list.length > 0 && (
         <div className="filters">
           <label>Search<input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Service, email or project" /></label>
-          <label>Group by
-            <select value={by} onChange={(e) => setBy(e.target.value as GroupBy)}><option value="email">Email</option><option value="service">Service</option><option value="project">Project</option></select>
-          </label>
+          <Pick label="Group by" value={by} onChange={(v) => setBy(v as GroupBy)} options={[{ value: "email", label: "Email" }, { value: "service", label: "Service" }, { value: "project", label: "Project" }]} />
         </div>
       )}
       <div className="folders">

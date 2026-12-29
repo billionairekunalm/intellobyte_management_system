@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/client.ts";
 import { describe, searchRoles, type Role } from "../lib/roles.ts";
+import { Pick } from "./pickers";
 
 const unique = (a: string[]) => [...new Set(a.filter(Boolean))];
 const NONE: Role = { department: "", sub: "", title: "", description: "" };
@@ -65,26 +66,13 @@ export default function RolePicker({ roles, value, pick }: { roles: Role[]; valu
       <details>
         <summary>Or choose by department</summary>
         <div className="browse">
-          <label>Department
-            <select value={value.department} onChange={(e) => pick({ ...NONE, department: e.target.value })}>
-              <option value="">All departments</option>
-              {unique([...roles.map((r) => r.department), value.department]).map((d) => <option key={d}>{d}</option>)}
-            </select>
-          </label>
+          <Pick label="Department" value={value.department} onChange={(department) => pick({ ...NONE, department })} options={[{ value: "", label: "All departments" }, ...unique([...roles.map((r) => r.department), value.department]).map((d) => ({ value: d, label: d }))]} />
           {value.department && (
-            <label>Sub-department
-              <select value={value.sub} onChange={(e) => pick({ ...NONE, department: value.department, sub: e.target.value })}>
-                <option value="">All sub-departments</option>
-                {unique([...roles.filter((r) => r.department === value.department).map((r) => r.sub), value.sub]).map((s) => <option key={s}>{s}</option>)}
-              </select>
-            </label>
+            <Pick label="Sub-department" value={value.sub} onChange={(sub) => pick({ ...NONE, department: value.department, sub })}
+              options={[{ value: "", label: "All sub-departments" }, ...unique([...roles.filter((r) => r.department === value.department).map((r) => r.sub), value.sub]).map((s) => ({ value: s, label: s }))]} />
           )}
-          <label>Internship role
-            <select value="" onChange={(e) => { const r = roles.find((r) => r.title === e.target.value); if (r) pick(r); }}>
-              <option value="">Choose from {pool.length} roles</option>
-              {pool.map((r) => <option key={r.title}>{r.title}</option>)}
-            </select>
-          </label>
+          <Pick label="Internship role" value="" onChange={(title) => { const r = roles.find((r) => r.title === title); if (r) pick(r); }}
+            options={[{ value: "", label: `Choose from ${pool.length} roles` }, ...pool.map((r) => ({ value: r.title, label: r.title, sub: r.sub }))]} />
         </div>
       </details>
     </>

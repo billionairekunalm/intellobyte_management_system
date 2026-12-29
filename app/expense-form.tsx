@@ -4,9 +4,11 @@ import { message } from "../lib/client.ts";
 import { ledger, pairs, splitEqually } from "../lib/balance.ts";
 import { CATEGORIES, parseAmount, rupees, total, type Expense, type Partner, type Share, type Transfer } from "../lib/expenses.ts";
 import { today } from "../lib/letter.ts";
-import { clientLabel, costsOf, STATUS, sum, type Project } from "../lib/projects.ts";
+import { costsOf, sum, type Project } from "../lib/projects.ts";
 import { saveExpense, saveTransfer, scanReceipt } from "../lib/receipts.ts";
 import type { Move } from "./between";
+import { categoryColour, clientOptions } from "./date-tile";
+import { DatePick, Pick } from "./pickers";
 
 const PAYER = "last-payer"; // this phone's usual payer, so it is one tap less
 
@@ -138,7 +140,7 @@ export default function ExpenseForm({ partners, projects, project, expenses, tra
         {scan && <p className={scan.warn ? "notice warn" : "notice"} role="status">{scan.text}</p>}
         <div className="two">
           <label>Amount (₹)<input className="money" inputMode="decimal" value={f.amount} maxLength={14} placeholder="500" autoComplete="off" onChange={(e) => set({ amount: e.target.value })} /></label>
-          <label>Date<input type="date" value={f.spent_on} onChange={(e) => set({ spent_on: e.target.value })} /></label>
+          <DatePick label="Date" value={f.spent_on} onChange={(spent_on) => set({ spent_on })} />
         </div>
         {moving && (
           <>
@@ -159,9 +161,7 @@ export default function ExpenseForm({ partners, projects, project, expenses, tra
             {after && <p className="notice" role="status">After this, {after.sum ? (after.to === company ? `${name(after.owes)} has ${rupees(after.sum)} of company money.` : `${name(after.owes)} owes ${name(after.to)} ${rupees(after.sum)}.`) : `${name(after.owes)} and ${name(after.to)} are settled.`}</p>}
           </>
         ) : (<>
-        <label>Category
-          <select value={f.category} onChange={(e) => set({ category: e.target.value })}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
-        </label>
+        <Pick label="Category" value={f.category} onChange={(category) => set({ category })} options={CATEGORIES.map((c) => ({ value: c, label: c, colour: categoryColour(c) }))} />
         <fieldset>
           <legend>Who paid?</legend>
           <div className="chips">{partners.map((p) => choice(p.name, f.paid_by === p.id, { paid_by: p.id }))}</div>
@@ -174,15 +174,8 @@ export default function ExpenseForm({ partners, projects, project, expenses, tra
             {people.length > 1 && <button type="button" aria-pressed={splitting} onClick={() => { setSplitting(true); setError(""); }}>Split between us</button>}
           </div>
           {!splitting && !f.personal_for && (projects.length > 0 ? (
-            <label>Client project (optional)
-              <select value={f.project_id} onChange={(e) => set({ project_id: e.target.value })}>
-                <option value="">Not for a client</option>
-                {(["live", "paused", "done"] as const).map((s) => {
-                  const list = projects.filter((p) => p.status === s).sort((a, b) => clientLabel(a).localeCompare(clientLabel(b)));
-                  return list.length > 0 && <optgroup key={s} label={STATUS[s]}>{list.map((p) => <option key={p.id} value={p.id}>{clientLabel(p)}</option>)}</optgroup>;
-                })}
-              </select>
-            </label>
+            <Pick label="Client project (optional)" value={f.project_id} onChange={(project_id) => set({ project_id })} none="No client matches. You can add a new one in Projects."
+              options={[{ value: "", label: "Not for a client" }, ...clientOptions(projects)]} />
           ) : <p className="hint">Add a client in Projects, and you can choose them here.</p>)}
           {client && !!amount && <p className="notice" role="status">The cost of {client.name} will be {rupees(sum([...costsOf(client.id, expenses).filter((e) => e.id !== old?.id), { amount }]))}.</p>}
           {splitting && (

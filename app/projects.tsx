@@ -11,6 +11,7 @@ import { DateTile } from "./date-tile";
 import { Art, Icon } from "./icons";
 import ProjectForm, { type Draft } from "./project-form";
 import { copyText, Login, UnlockForm, type Note, type Saved, type Vault } from "./vault";
+import { DatePick, Pick } from "./pickers";
 
 export async function loadProjects(): Promise<Project[]> {
   // ponytail: one page of 1000 projects, add paging like loadExpenses if a company ever has more.
@@ -148,9 +149,7 @@ export default function Projects({ vault, go }: { vault: Vault; go: Go }) {
         </div>
         <label><span className="sr">Search projects</span><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search project, client or person" /></label>
         {people.length > 0 && (
-          <label className="who"><span className="sr">Handled by</span>
-            <select value={person} onChange={(e) => setPerson(e.target.value)}><option value="">Handled by anyone</option>{people.map((x) => <option key={x} value={x}>{x}</option>)}</select>
-          </label>
+          <Pick label="Handled by" hide className="who" value={person} onChange={setPerson} options={[{ value: "", label: "Handled by anyone" }, ...people.map((x) => ({ value: x, label: x }))]} />
         )}
         {status === "done" && !q && <button className="dark" onClick={() => add("done")}>Add a finished project</button>}
       </div>
@@ -292,7 +291,7 @@ function Receive({ left, busy, receive }: { left: number; busy: boolean; receive
   return (
     <form className="receive" noValidate onSubmit={submit}>
       <label>Amount received (₹)<input name="received" inputMode="decimal" value={amount} maxLength={14} placeholder={String(left)} autoComplete="off" onChange={(e) => { setAmount(e.target.value); setError(""); }} /></label>
-      <label>Date<input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} /></label>
+      <DatePick label="Date" value={date} max={today()} onChange={setDate} />
       <button className="primary" disabled={busy}>Add payment</button>
       {error && <p className="notice bad" role="alert">{error}</p>}
     </form>
