@@ -64,7 +64,7 @@ export function phoneDigits(phone: string): string | undefined {
   return d.length === 10 ? `91${d}` : d.length >= 11 && d.length <= 15 ? d : undefined;
 }
 
-/** A login belongs to a project when it was attached by hand, or when the same project name was typed in Accounts. */
+/** A login belongs to a project when it was attached by hand, or when the same project name was typed in Vault. */
 export const byName = (project: string, a: { project: string }) => !!project && a.project.trim().toLowerCase() === project.trim().toLowerCase();
 export const loginsOf = <T extends { id: string; project: string }>(p: Pick<Project, "name" | "accounts">, list: T[]) =>
   list.filter((a) => p.accounts.includes(a.id) || byName(p.name, a));

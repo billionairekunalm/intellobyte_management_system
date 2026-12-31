@@ -48,7 +48,7 @@ export default function Home({ go }: { go: (tab: Tab, add?: boolean) => void }) 
             <>
               This month you {spent.length ? <>spent {word("expenses", "o-coin", rupees(total(spent)), top ? "," : ".")}{top && <> mostly on {top.category.toLowerCase()}.</>}</> : <>have {word("expenses", "o-coin", "no expenses")} yet.</>}{" "}
               {projects.length > 0 && <>{word("projects", "o-bag", `${live || "No"} project${live === 1 ? "" : "s"}`)} {live === 1 ? "is" : "are"} live{owed > 0 ? <>, with <b>{rupees(owed)}</b> still to receive.</> : "."}{" "}</>}
-              You made {word("history", "o-letter", letters.month === 1 ? "1 letter" : `${letters.month || "no"} letters`, ",")} and your logins are safe in the {word("accounts", "o-key", "vault", ".")}
+              You made {word("history", "o-letter", letters.month === 1 ? "1 letter" : `${letters.month || "no"} letters`, ",")} and your logins and documents are safe in the {word("accounts", "o-key", "vault", ".")}
             </>
           )}
         </h1>

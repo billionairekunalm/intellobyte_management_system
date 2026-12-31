@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findAccounts, openVault, seal, setLocks, strongPassword, unseal, webLink, type Account } from "./vault.ts";
+import { findAccounts, findDocuments, openVault, seal, sealFile, setLocks, strongPassword, unseal, unsealFile, viewAs, webLink, type Account, type Doc } from "./vault.ts";
 
 const account = (a: Partial<Account>): Account => ({ service: "", email: "", via: "", password: "", project: "", url: "", notes: "", keys: [], ...a });
 
@@ -48,4 +48,30 @@ test("finding accounts", () => {
   assert.deepEqual(names("VERCEL clinic", "project"), [["Clinic", ["Vercel"]]]);
   assert.deepEqual(names("service key", "service"), [["Supabase", ["Supabase"]]]);
   assert.deepEqual(names("hunter2", "email"), []); // secrets are not searched
+});
+
+test("files are sealed, and open only with the same key and place", async () => {
+  const { key } = await setLocks("correct horse 1"), other = (await setLocks("correct horse 1")).key;
+  const file = new TextEncoder().encode("%PDF-1.7 PAN ABCDE1234F");
+  const sealed = await sealFile(key, file.buffer, "f1");
+  assert.ok(!Buffer.from(sealed).includes("PAN"));
+  assert.deepEqual(new Uint8Array(await unsealFile(key, sealed.buffer, "f1")), file);
+  await assert.rejects(unsealFile(key, sealed.buffer, "f2"));
+  await assert.rejects(unsealFile(other, sealed.buffer, "f1"));
+  sealed[20] ^= 1;
+  await assert.rejects(unsealFile(key, sealed.buffer, "f1"));
+});
+
+test("only pictures and PDFs are shown in the app", () => {
+  assert.deepEqual(["image/jpeg", "application/pdf", "image/svg+xml", "text/html", ""].map(viewAs), ["picture", "pdf", undefined, undefined, undefined]);
+});
+
+test("finding documents", () => {
+  const doc = (d: Partial<Doc>): Doc => ({ kind: "Other", name: "", owner: "Company", number: "", notes: "", files: [], ...d });
+  const list = [doc({ name: "PAN card", owner: "Asha", number: "ABCDE1234F" }), doc({ name: "PAN card" }), doc({ name: "GST certificate", files: [{ id: "1", name: "gst-2026.pdf", type: "", size: 1 }] })];
+  const names = (q: string) => findDocuments(list, q).map(([o, l]) => [o, l.map((d) => d.name)]);
+  assert.deepEqual(names(""), [["Company", ["GST certificate", "PAN card"]], ["Asha", ["PAN card"]]]);
+  assert.deepEqual(names("pan asha"), [["Asha", ["PAN card"]]]);
+  assert.deepEqual(names("abcde1234f"), [["Asha", ["PAN card"]]]);
+  assert.deepEqual(names("gst-2026"), [["Company", ["GST certificate"]]]);
 });

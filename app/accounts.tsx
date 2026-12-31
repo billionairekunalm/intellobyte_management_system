@@ -3,6 +3,7 @@ import { useState } from "react";
 import { message } from "../lib/client.ts";
 import { findAccounts, type GroupBy } from "../lib/vault.ts";
 import AccountForm from "./account-form";
+import Documents from "./documents";
 import { COLOURS } from "./date-tile";
 import { Art, Icon } from "./icons";
 import { copyText, Login, UnlockForm, useSubmit, type Note, type Saved, type Vault } from "./vault";
@@ -19,6 +20,7 @@ const pass = (name: string, label: string, auto = "new-password") => <label>{lab
 export default function Accounts({ vault }: { vault: Vault }) {
   const { locks, list, code, problem } = vault;
   const { busy, error, submit } = useSubmit();
+  const [part, setPart] = useState<"logins" | "documents">("logins");
   const [changing, setChanging] = useState(false);
   const [open, setOpen] = useState<{ old?: Saved }>();
   const [query, setQuery] = useState("");
@@ -33,7 +35,7 @@ export default function Accounts({ vault }: { vault: Vault }) {
   const copy = async (text: string, what: string) => setNote(await copyText(text, what));
   const alert = problem ? <p className="notice bad" role="alert">{problem}</p> : note && <p className={note.bad ? "notice bad" : "notice"} role={note.bad ? "alert" : "status"}>{note.text}</p>;
 
-  if (locks === undefined) return <section className="card"><h1>Accounts</h1>{alert || <p className="hint">Loading…</p>}{problem && <button className="link" onClick={vault.start}>Try again</button>}</section>;
+  if (locks === undefined) return <section className="card"><h1>Vault</h1>{alert || <p className="hint">Loading…</p>}{problem && <button className="link" onClick={vault.start}>Try again</button>}</section>;
 
   const screen = code ? (
     <>
@@ -47,8 +49,8 @@ export default function Accounts({ vault }: { vault: Vault }) {
     </>
   ) : !locks ? (
     <>
-      <h1>Create your accounts vault</h1>
-      <p>Keep every login and key in one place. Choose a vault password that is different from your sign-in password.</p>
+      <h1>Create your vault</h1>
+      <p>Keep every login, key and important document in one place. Choose a vault password that is different from your sign-in password.</p>
       <form key="create" onSubmit={submit((value) => vault.create(newPassword(value)))}>
         {pass("next", "Vault password (10 characters or more)")}{pass("again", "Type it again")}
         {wrong}
@@ -56,7 +58,7 @@ export default function Accounts({ vault }: { vault: Vault }) {
       </form>
     </>
   ) : !vault.open ? (
-    <><h1>Accounts are locked</h1><UnlockForm vault={vault} /></>
+    <><h1>Your vault is locked</h1><UnlockForm vault={vault} /></>
   ) : changing && (
     <>
       <h1>Change vault password</h1>
@@ -73,8 +75,13 @@ export default function Accounts({ vault }: { vault: Vault }) {
   const groups = findAccounts(list, query, by);
   return (
     <div className="stack">
+      <div className="switch" role="group" aria-label="Vault">
+        <button aria-pressed={part === "logins"} onClick={() => { setNote(undefined); setPart("logins"); }}>Logins</button>
+        <button aria-pressed={part === "documents"} onClick={() => { setNote(undefined); setPart("documents"); }}>Documents</button>
+      </div>
+      {part === "documents" ? <Documents vault={vault} /> : (<>
       <div className="head">
-        <h1>Accounts <span className="count">{list.length}</span></h1>
+        <h1>Logins <span className="count">{list.length}</span></h1>
         <button className="primary" onClick={() => { setNote(undefined); setOpen({}); }}><Icon name="plus" />Add account</button>
       </div>
       {alert}
@@ -99,6 +106,7 @@ export default function Accounts({ vault }: { vault: Vault }) {
         ))}
       </div>
       {!groups.length && <div className="empty"><Art name="empty" /><p>{list.length ? "No accounts match this search." : "No accounts yet. Press Add account to save the first one."}</p></div>}
+      </>)}
       <div className="chips"><button onClick={() => { setNote(undefined); setQuery(""); vault.lock(); }}>Lock now</button><button onClick={() => { setNote(undefined); setChanging(true); }}>Change vault password</button></div>
       {open && <AccountForm key={open.old?.id ?? "new"} old={open.old} list={list} close={() => setOpen(undefined)}
         save={async (a) => { await vault.save(a, open.old); setOpen(undefined); setNote({ text: `${a.service} is saved.` }); }} />}

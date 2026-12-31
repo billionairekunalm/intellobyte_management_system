@@ -136,7 +136,7 @@ export default function ProjectForm({ old, status = "live", people, close, save 
             </>
           )}
         </fieldset>
-        <label>Notes (optional)<textarea className="plain" rows={2} value={f.notes} maxLength={5000} placeholder="Not for passwords. Those go in Accounts." onChange={set("notes")} /></label>
+        <label>Notes (optional)<textarea className="plain" rows={2} value={f.notes} maxLength={5000} placeholder="Not for passwords. Those go in Vault." onChange={set("notes")} /></label>
         {error && <p className="notice bad" role="alert">{error}</p>}
         <div className="chips">
           <button className="primary" disabled={busy}>{busy ? "Saving…" : "Save project"}</button>

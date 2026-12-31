@@ -1,4 +1,4 @@
-// Encryption for the Accounts tab. It all runs in the browser: the server only ever stores sealed text.
+// Encryption for the Vault tab. It all runs in the browser: the server only ever stores sealed text.
 // A random key seals every account. That key is itself sealed twice: with the vault password and with the recovery code.
 
 export type Account = {
@@ -26,6 +26,18 @@ export async function unseal(key: CryptoKey, sealed: string, label: string) {
   const [iv, box] = sealed.split(".").map(unpack);
   return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv, additionalData: bytes(label) }, key, box));
 }
+
+/** The same lock for a whole file. The first 12 bytes are the random start value. */
+export async function sealFile(key: CryptoKey, file: ArrayBuffer, label: string) {
+  const iv = random(12);
+  const box = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: bytes(label) }, key, file));
+  const out = new Uint8Array(12 + box.length);
+  out.set(iv);
+  out.set(box, 12);
+  return out;
+}
+export const unsealFile = (key: CryptoKey, sealed: ArrayBuffer, label: string) =>
+  crypto.subtle.decrypt({ name: "AES-GCM", iv: sealed.slice(0, 12), additionalData: bytes(label) }, key, sealed.slice(12));
 
 async function stretch(secret: string, salt: Uint8Array<ArrayBuffer>) {
   const base = await crypto.subtle.importKey("raw", bytes(secret.normalize("NFKC")), "PBKDF2", false, ["deriveKey"]);
@@ -103,4 +115,37 @@ export function findAccounts<T extends Account>(list: T[], query: string, by: Gr
   }
   const sorted = [...groups].sort(([a], [b]) => (a ? (b ? a.localeCompare(b) : -1) : 1));
   return sorted.map(([, g]) => [g.title, g.list.sort((a, b) => a.service.localeCompare(b.service) || a.email.localeCompare(b.email))]);
+}
+
+/* ---------- documents ---------- */
+
+/** `id` is the file's name in the "documents" bucket. The real name is only in here, sealed. */
+export type DocFile = { id: string; name: string; type: string; size: number };
+export type Doc = { kind: string; name: string; owner: string; number: string; notes: string; files: DocFile[] };
+
+export const COMPANY_OWNER = "Company";
+export const MAX_FILE = 25 * 1024 * 1024; // also the bucket's limit in documents.sql
+
+/** What a document can be, with the name of the number printed on it. */
+export const KINDS: Record<string, string> = {
+  "PAN card": "PAN number", "Aadhaar card": "Aadhaar number", "GST certificate": "GST number", "Certificate of incorporation": "CIN or registration number",
+  "Partnership deed": "", "Udyam (MSME) certificate": "Udyam number", "Shop Act licence": "Licence number", "TAN letter": "TAN",
+  "Bank document": "Account number", "Income tax return": "Acknowledgement number", "Agreement or contract": "", Passport: "Passport number",
+  "Driving licence": "Licence number", "Signature or stamp": "", Photo: "", Other: "",
+};
+
+export const fileSize = (n: number) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
+
+/** What the app may show on its own page. Anything else (a web page, say) could run code, so it can only be downloaded. */
+export const viewAs = (type: string) => (/^image\/(jpeg|png|webp|gif|avif)$/.test(type) ? "picture" : type === "application/pdf" ? "pdf" : undefined);
+
+/** One group per owner, the company first. */
+export function findDocuments<T extends Doc>(list: T[], query: string): [string, T[]][] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const groups = new Map<string, T[]>();
+  for (const d of [...list].sort((a, b) => a.name.localeCompare(b.name))) {
+    const text = [d.kind, d.name, d.owner, d.number, d.notes, ...d.files.map((f) => f.name)].join(" ").toLowerCase();
+    if (words.every((w) => text.includes(w))) groups.set(d.owner, [...(groups.get(d.owner) ?? []), d]);
+  }
+  return [...groups].sort(([a], [b]) => Number(b === COMPANY_OWNER) - Number(a === COMPANY_OWNER) || a.localeCompare(b));
 }

@@ -14,12 +14,12 @@ import Projects from "./projects";
 import SignIn, { Brand } from "./sign-in";
 import { useVault } from "./vault";
 
-const TABS = { home: "Home", projects: "Projects", expenses: "Expenses", accounts: "Accounts", letter: "Create one", upload: "Upload many", history: "History" };
+const TABS = { home: "Home", projects: "Projects", expenses: "Expenses", accounts: "Vault", letter: "Create one", upload: "Upload many", history: "History" };
 export type Tab = keyof typeof TABS;
 const LETTERS: Tab[] = ["letter", "upload", "history"];
 const MENU: { tab: Tab; label: string; icon: IconName }[] = [
   { tab: "home", label: "Home", icon: "home" }, { tab: "projects", label: "Projects", icon: "projects" }, { tab: "expenses", label: "Expenses", icon: "expenses" },
-  { tab: "accounts", label: "Accounts", icon: "accounts" }, { tab: "letter", label: "Letters", icon: "letters" },
+  { tab: "accounts", label: "Vault", icon: "accounts" }, { tab: "letter", label: "Letters", icon: "letters" },
 ];
 
 export default function Page() {

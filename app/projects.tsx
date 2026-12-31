@@ -85,7 +85,7 @@ export default function Projects({ vault, go }: { vault: Vault; go: Go }) {
   }
 
   async function remove(p: Project) {
-    if (!confirm(`Delete ${p.name} and its payment record? This cannot be undone. Its logins stay in Accounts${expenses && costsOf(p.id, expenses).length ? ", and its costs stay in Expenses without a client" : ""}.`)) return;
+    if (!confirm(`Delete ${p.name} and its payment record? This cannot be undone. Its logins stay in Vault${expenses && costsOf(p.id, expenses).length ? ", and its costs stay in Expenses without a client" : ""}.`)) return;
     const { error } = await supabase.from("projects").delete().eq("id", p.id);
     if (error) return fail(error);
     setNote({ text: `${p.name} is deleted.` });
@@ -258,11 +258,11 @@ function ProjectRow({ p, costs, open, busy, vault, toggle, pay, receive, finish,
           <section className="vault">
             <h2>Logins</h2>
             {vault.locks === undefined ? <p className="hint">{vault.problem || "Loading…"}</p>
-              : !vault.locks || vault.code ? <><p>{vault.code ? "Save your recovery code in Accounts first." : "Create your vault in Accounts first. Its password opens the logins here too."}</p><button className="primary" onClick={() => go("accounts")}>Go to Accounts</button></>
+              : !vault.locks || vault.code ? <><p>{vault.code ? "Save your recovery code in Vault first." : "Create your vault first. Its password opens the logins here too."}</p><button className="primary" onClick={() => go("accounts")}>Go to Vault</button></>
               : !vault.open ? <UnlockForm vault={vault} />
               : (
                 <>
-                  {logins.length ? <ul className="entries logins">{logins.map((a) => <Login key={a.id} a={a} hide="project" copy={copy} edit={() => addLogin(a)} />)}</ul> : <p className="hint">No logins yet. Add a new one, or attach one you already saved in Accounts.</p>}
+                  {logins.length ? <ul className="entries logins">{logins.map((a) => <Login key={a.id} a={a} hide="project" copy={copy} edit={() => addLogin(a)} />)}</ul> : <p className="hint">No logins yet. Add a new one, or attach one you already saved in Vault.</p>}
                   <div className="actions"><button onClick={() => addLogin()}>Add new login</button>{vault.list.length > 0 && <button onClick={attach}>Attach saved login</button>}</div>
                 </>
               )}
@@ -320,7 +320,7 @@ function Attach({ project, list, close, save }: { project: Project; list: Saved[
             return (
               <label className="tick" key={a.id}>
                 <input type="checkbox" disabled={named} checked={named || picked.includes(a.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, a.id] : picked.filter((id) => id !== a.id))} />
-                <span><b>{a.service}</b><small>{a.email}{named && " (already has this project's name in Accounts)"}</small></span>
+                <span><b>{a.service}</b><small>{a.email}{named && " (already has this project's name in Vault)"}</small></span>
               </label>
             );
           })}
