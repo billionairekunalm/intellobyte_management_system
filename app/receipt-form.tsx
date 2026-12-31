@@ -36,7 +36,7 @@ export default function ReceiptForm({ invoice, start, company, projects, bills, 
   const net = whole ? (whole.tax ? Math.round((all * whole.taxable * 100) / whole.total) / 100 : all) : taxOf(all, gst, sameState({ company, client })).taxable;
   const p = projects.find((x) => x.id === project), next = p && net > 0 ? addPayment(p, net, date) : undefined;
   const there = !!p?.payments.some((x) => x.paid_on === date && Math.round(x.amount * 100) === Math.round(net * 100));
-  const adding = add ?? !there;
+  const adding = add ?? (!there && !invoice?.data.renewal); // a renewal is not part of the project's price
 
   async function submit() {
     if (!client.name.trim()) return setError("Enter the client's name");

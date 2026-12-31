@@ -7,7 +7,7 @@ const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLow
 export const stateOptions = Object.entries(STATES).map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
 
 /** A project's client, with the address and GST number from the last bill for them. */
-export function clientOf(p: Project, bills: Bill[]): Client {
+export function clientOf(p: Pick<Project, "id" | "name" | "client_name" | "client_phone">, bills: Bill[]): Client {
   const name = p.client_name || p.name, last = bills.find((b) => b.project_id === p.id) ?? bills.find((b) => same(b.data.client.name, name));
   return { ...NO_CLIENT, name, phone: p.client_phone, ...last?.data.client };
 }

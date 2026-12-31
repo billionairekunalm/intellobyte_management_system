@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "IntelloByte Office",
     short_name: "IntelloByte",
-    description: "Expenses, accounts and internship letters",
+    description: "Projects, bills, renewals, expenses and letters",
     id: "/",
     start_url: "/",
     display: "standalone",

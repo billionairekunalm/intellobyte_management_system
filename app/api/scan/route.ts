@@ -1,18 +1,14 @@
-import { SUPABASE_KEY, SUPABASE_URL } from "../../../lib/config.ts";
 import { cleanScan, PROMPT, SCHEMA } from "../../../lib/scan.ts";
+import { isStaff, refuse } from "../../../lib/staff.ts";
 
 export const maxDuration = 60;
 
 // The first read every test screenshot correctly in 2 to 6 seconds. The bigger models are often overloaded, so they are only backups.
 const MODELS = ["gemini-3.5-flash-lite", "gemini-helium", "gemini-4-hydrogen"];
 
-const refuse = (status: number, error: string) => Response.json({ error }, { status });
-
 /** Reads a payment screenshot. The Gemini key stays on the server; only signed-in staff can use it. */
 export async function POST(request: Request) {
-  const authorization = request.headers.get("authorization") ?? "";
-  const staff = await fetch(`${SUPABASE_URL}/rest/v1/staff?select=user_id`, { headers: { apikey: SUPABASE_KEY, authorization }, cache: "no-store" });
-  if (!authorization || !staff.ok || !(await staff.json()).length) return refuse(401, "Please sign in again.");
+  if (!(await isStaff(request))) return refuse(401, "Please sign in again.");
 
   const key = process.env.GEMINI_API_KEY;
   if (!key) return refuse(503, "Reading screenshots is not switched on. Add GEMINI_API_KEY on the server.");

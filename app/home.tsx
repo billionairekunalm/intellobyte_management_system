@@ -5,11 +5,14 @@ import { bars, byCategory, filterExpenses, monthName, NO_FILTERS, rupees, total,
 import { longDate, today } from "../lib/letter.ts";
 import { pending, sum, type Project } from "../lib/projects.ts";
 import { loadExpenses } from "../lib/receipts.ts";
+import { loadRenewals } from "../lib/renewal-store.ts";
+import { soon, type Renewal } from "../lib/renewals.ts";
 import Bars from "./bars";
 import { DateTile } from "./date-tile";
 import { Art, Icon } from "./icons";
 import type { Tab } from "./page";
 import { loadProjects } from "./projects";
+import { RenewalRow } from "./renewals";
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
 
@@ -17,6 +20,7 @@ export default function Home({ go }: { go: (tab: Tab, add?: boolean | string) =>
   const [expenses, setExpenses] = useState<Expense[]>();
   const [letters, setLetters] = useState<{ month: number; latest: Pick<SavedLetter, "id" | "student_name" | "role_title" | "issue_date">[] }>();
   const [projects, setProjects] = useState<Project[]>();
+  const [renewals, setRenewals] = useState<Renewal[]>([]);
   const [error, setError] = useState("");
   const month = today().slice(0, 7);
 
@@ -24,6 +28,7 @@ export default function Home({ go }: { go: (tab: Tab, add?: boolean | string) =>
     const fail = (e: unknown) => setError(message(e));
     loadExpenses().then(setExpenses, fail);
     loadProjects().then(setProjects, fail);
+    loadRenewals().then(setRenewals, fail);
     Promise.all([
       supabase.from("letters").select("id, student_name, role_title, issue_date").order("created_at", { ascending: false }).limit(4),
       supabase.from("letters").select("id", { count: "exact", head: true }).gte("created_at", new Date(`${month}-01T00:00:00`).toISOString()),
@@ -34,6 +39,7 @@ export default function Home({ go }: { go: (tab: Tab, add?: boolean | string) =>
   }, []);
 
   const owed = sum((projects ?? []).map((p) => ({ amount: pending(p) }))), live = (projects ?? []).filter((p) => p.status === "live").length;
+  const near = soon(renewals, today());
   const spent = filterExpenses(expenses ?? [], { ...NO_FILTERS, period: month });
   const top = byCategory(spent)[0];
   // `end` is the comma or full stop after the word, kept on the same line as it.
@@ -60,6 +66,13 @@ export default function Home({ go }: { go: (tab: Tab, add?: boolean | string) =>
         <Art name="hello" />
       </section>
       {error && <p className="notice bad" role="alert">{error}</p>}
+      {near.length > 0 && (
+        <section className="card tint-pink">
+          <div className="head"><h2>{near.length} renewal{near.length === 1 ? " needs" : "s need"} you</h2><button className="round" aria-label="Open renewals" onClick={() => go("renewals")}><Icon name="arrow" /></button></div>
+          <ul className="entries sent bill-list">{near.slice(0, 4).map((r) => <RenewalRow key={r.id} r={r} day={today()} open={() => go("renewals", `open:${r.id}`)} />)}</ul>
+          {near.length > 4 && <p>and {near.length - 4} more</p>}
+        </section>
+      )}
       <div className="split">
         <section className="card">
           <div className="head"><h2>Spending by month</h2><button className="round" aria-label="Open expenses" onClick={() => go("expenses")}><Icon name="arrow" /></button></div>

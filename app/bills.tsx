@@ -6,6 +6,8 @@ import { message } from "../lib/client.ts";
 import { rupees } from "../lib/expenses.ts";
 import { longDate, shiftDays, today, type Fonts } from "../lib/letter.ts";
 import { sum, type Project } from "../lib/projects.ts";
+import { loadRenewals } from "../lib/renewal-store.ts";
+import { renewalItem, type Renewal } from "../lib/renewals.ts";
 import BillForm, { type Draft } from "./bill-form";
 import { CompanyForm, ServiceList } from "./bill-settings";
 import BillSheet from "./bill-sheet";
@@ -16,7 +18,7 @@ import { loadProjects } from "./projects";
 import ReceiptForm from "./receipt-form";
 import type { Note } from "./vault";
 
-/** Asked for from another page: "quote", "invoice" or "receipt", with ":" and a project's id when it is for one. */
+/** Asked for from another page: "quote", "invoice" or "receipt", with ":" and a project's id when it is for one. "renewal:" and its id makes the invoice for a renewal. */
 export type Ask = { what: string };
 
 export default function Bills({ active, ask }: { active: boolean; ask?: Ask }) {
@@ -39,21 +41,27 @@ export default function Bills({ active, ask }: { active: boolean; ask?: Ask }) {
   useEffect(() => {
     if (!active) return;
     getBillKit().then((k) => setFonts(k.fonts), fail);
-    refresh().then((now) => {
+    refresh().then(async (now) => {
       if (!ask || done.current === ask) return;
       done.current = ask;
-      const [what, id] = ask.what.split(":") as [Kind, string?];
+      const [what, id] = ask.what.split(":") as [Kind | "renewal", string?];
+      if (what === "renewal") {
+        const r = (await loadRenewals()).find((x) => x.id === id);
+        if (r) start("invoice", now.projects.find((p) => p.id === r.project_id), now, r);
+        return;
+      }
       start(what, now.projects.find((p) => p.id === id), now);
     }).catch(fail);
   }, [active, ask]);
 
-  function start(what: Kind, p?: Project, now = { bills: bills!, company }) {
+  function start(what: Kind, p?: Project, now = { bills: bills!, company }, r?: Renewal) {
     if (draft && !confirm("You have a bill open that is not saved. Leave it and start a new one?")) return;
     setNote(undefined); setKind(what); setQuery("");
     if (what === "receipt") { setDraft(undefined); return setPaying({ start: p }); }
     const c = now.company ?? NO_COMPANY, last = now.bills.find((b) => b.kind !== "receipt");
     setDraft({ kind: what, project_id: p?.id ?? null, parent_id: null, data: {
-      company: c, client: p ? clientOf(p, now.bills) : NO_CLIENT, title: p?.name ?? "", items: [], discount: { kind: "amount", value: 0 },
+      company: c, client: p ? clientOf(p, now.bills) : r ? clientOf({ id: "", name: "", client_name: r.client_name, client_phone: r.client_phone }, now.bills) : NO_CLIENT,
+      title: r ? "" : p?.name ?? "", items: r ? [renewalItem(r)] : [], renewal: r && { id: r.id, due_on: r.due_on }, discount: { kind: "amount", value: 0 },
       gst: { mode: last?.data.gst.mode ?? (c.gstin ? "add" : "none"), rate: last?.data.gst.rate ?? 18 }, // same as last time
       until: shiftDays(today(), what === "quote" ? 15 : 7), intro: "", timeline: "", excluded: "", terms: what === "quote" ? c.quote_terms : c.invoice_terms, parts: [],
     } });
@@ -61,7 +69,7 @@ export default function Bills({ active, ask }: { active: boolean; ask?: Ask }) {
   const again = (b: Bill, change: Partial<Draft> = {}, data: Partial<Bill["data"]> = {}) => {
     const k = (change.kind ?? b.kind) as Draft["kind"];
     setOpen(undefined); setNote(undefined); setKind(k);
-    setDraft({ kind: k, project_id: b.project_id, parent_id: null, ...change, data: { ...b.data, against: undefined, part: undefined, until: shiftDays(today(), k === "quote" ? 15 : 7), ...data } });
+    setDraft({ kind: k, project_id: b.project_id, parent_id: null, ...change, data: { ...b.data, against: undefined, part: undefined, renewal: undefined, until: shiftDays(today(), k === "quote" ? 15 : 7), ...data } });
   };
   const invoiceFrom = (b: Bill, items?: Item[], part?: number) => again(b, { kind: "invoice", parent_id: b.id }, {
     ...(items ? { items, discount: { kind: "amount" as const, value: 0 } } : {}), part, against: b.number, parts: [], intro: "", timeline: "", excluded: "", terms: (company ?? NO_COMPANY).invoice_terms });
@@ -140,7 +148,7 @@ export default function Bills({ active, ask }: { active: boolean; ask?: Ask }) {
       ))}
       {!list.length && <div className="empty"><Art name="empty" /><p>{q ? `Nothing matches “${query}”.` : words[kind]}</p></div>}
       {shown && <BillSheet key={shown.id} bill={shown} bills={bills} fresh={open.fresh} close={() => setOpen(undefined)} show={(b) => setOpen({ id: b.id })} status={(s) => status(shown, s)} remove={() => remove(shown)}
-        edit={() => again(shown, { old: shown, parent_id: shown.parent_id }, { until: shown.data.until, against: shown.data.against, part: shown.data.part })} copy={() => again(shown)}
+        edit={() => again(shown, { old: shown, parent_id: shown.parent_id }, { until: shown.data.until, against: shown.data.against, part: shown.data.part, renewal: shown.data.renewal })} copy={() => again(shown)}
         invoice={(items, part) => invoiceFrom(shown, items, part)} pay={() => { setOpen(undefined); setPaying({ invoice: shown }); }} />}
       {paying && <ReceiptForm invoice={paying.invoice} start={paying.start} company={me} projects={projects} bills={bills} close={() => setPaying(undefined)} saved={finish} />}
       {settings === "company" && <CompanyForm old={me} close={() => setSettings(undefined)} saved={(c) => { setCompany(c); setSettings(undefined); setNote({ text: "Your company details are saved." }); }} />}

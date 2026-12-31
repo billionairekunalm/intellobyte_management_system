@@ -5,10 +5,13 @@ import { parseAmount, rupees, type Expense } from "../lib/expenses.ts";
 import { longDate, today } from "../lib/letter.ts";
 import { byName, costsOf, daysAway, GROUPS, groupOf, loginsOf, overdue, pending, phoneDigits, profit, received, schedule, STATUS, sum, unpaid, type Payment, type Project } from "../lib/projects.ts";
 import { loadExpenses } from "../lib/receipts.ts";
+import { loadRenewals } from "../lib/renewal-store.ts";
+import { active, type Renewal } from "../lib/renewals.ts";
 import { webLink } from "../lib/vault.ts";
 import AccountForm from "./account-form";
 import { DateTile } from "./date-tile";
 import { Art, Icon } from "./icons";
+import { RenewalRow } from "./renewals";
 import ProjectForm, { type Draft } from "./project-form";
 import { copyText, Login, UnlockForm, type Note, type Saved, type Vault } from "./vault";
 import { DatePick, Pick } from "./pickers";
@@ -24,11 +27,12 @@ export async function loadProjects(): Promise<Project[]> {
 
 type Open = { form: "project"; old?: Project; status?: Project["status"] } | { form: "login"; project: Project; old?: Saved } | { form: "attach"; project: Project };
 
-type Go = (tab: "accounts" | "expenses" | "bills", add?: string) => void;
+type Go = (tab: "accounts" | "expenses" | "bills" | "renewals", add?: string) => void;
 
 export default function Projects({ vault, go }: { vault: Vault; go: Go }) {
   const [projects, setProjects] = useState<Project[]>();
   const [expenses, setExpenses] = useState<Expense[]>(); // only the ones for a client; missing when they did not load
+  const [renewals, setRenewals] = useState<Renewal[]>([]);
   const [open, setOpen] = useState<Open>();
   const [shown, setShown] = useState<string>(); // the project whose details are open
   const [status, setStatus] = useState<Project["status"] | "">("live");
@@ -40,6 +44,7 @@ export default function Projects({ vault, go }: { vault: Vault; go: Go }) {
   const refresh = async () => setProjects(await loadProjects());
   useEffect(() => {
     refresh().catch(fail);
+    loadRenewals().then((l) => setRenewals(active(l)), (e) => setNote({ text: `Renewals did not load: ${message(e)}`, bad: true }));
     loadExpenses().then((l) => setExpenses(l.filter((e) => e.project_id)), (e) => setNote({ text: `Project costs did not load: ${message(e)}`, bad: true }));
   }, []);
 
@@ -160,7 +165,7 @@ export default function Projects({ vault, go }: { vault: Vault; go: Go }) {
           <section key={g} className={`money-group ${g}`}>
             <div className="head"><h2>{GROUPS[g]} <span>{items.length}</span></h2>{n > 0 && <b>{rupees(n)}</b>}</div>
             {items.map((p) => (
-              <ProjectRow key={p.id} p={p} costs={expenses && costsOf(p.id, expenses)} open={shown === p.id} busy={busy} vault={vault}
+              <ProjectRow key={p.id} p={p} renewals={renewals.filter((r) => r.project_id === p.id)} costs={expenses && costsOf(p.id, expenses)} open={shown === p.id} busy={busy} vault={vault}
                 toggle={() => setShown(shown === p.id ? undefined : p.id)} pay={(i) => pay(p, i)} receive={(amount, date) => receive(p, amount, date)} finish={() => finish(p)} remove={() => remove(p)} edit={() => { setNote(undefined); setOpen({ form: "project", old: p }); }}
                 addLogin={(old) => { setNote(undefined); setOpen({ form: "login", project: p, old }); }} attach={() => setOpen({ form: "attach", project: p })}
                 copy={async (text, what) => setNote(await copyText(text, what))} go={go} />
@@ -178,8 +183,8 @@ export default function Projects({ vault, go }: { vault: Vault; go: Go }) {
 const short = (date: string) => longDate(date).replace(/ (\w{3})\w* /, " $1 ").replace(` ${today().slice(0, 4)}`, "");
 const state = (x: Payment) => (x.paid_on ? "paid" : x.due_on && x.due_on < today() ? "late" : "due");
 
-function ProjectRow({ p, costs, open, busy, vault, toggle, pay, receive, finish, edit, remove, addLogin, attach, copy, go }: {
-  p: Project; costs?: Expense[]; open: boolean; busy: boolean; vault: Vault; toggle: () => void; pay: (index: number) => void; receive: (amount: number, date: string) => Promise<boolean>; finish: () => void; edit: () => void; remove: () => void;
+function ProjectRow({ p, renewals, costs, open, busy, vault, toggle, pay, receive, finish, edit, remove, addLogin, attach, copy, go }: {
+  p: Project; renewals: Renewal[]; costs?: Expense[]; open: boolean; busy: boolean; vault: Vault; toggle: () => void; pay: (index: number) => void; receive: (amount: number, date: string) => Promise<boolean>; finish: () => void; edit: () => void; remove: () => void;
   addLogin: (old?: Saved) => void; attach: () => void; copy: (text: string, what: string) => void; go: Go;
 }) {
   const row = useRef<HTMLElement>(null);
@@ -251,6 +256,8 @@ function ProjectRow({ p, costs, open, busy, vault, toggle, pay, receive, finish,
                 ) : <p className="hint">No costs yet. Choose this client when you add an expense, and it shows here.</p>}
               </>
             )}
+            <div className="head"><h2>Renewals</h2><button onClick={() => go("renewals", p.id)} aria-label={`Add a renewal for ${p.name}`}>Add renewal</button></div>
+            {renewals.length > 0 ? <ul className="entries sent bill-list">{renewals.map((r) => <RenewalRow key={r.id} r={r} day={today()} open={() => go("renewals", `open:${r.id}`)} />)}</ul> : <p className="hint">Domain, hosting or maintenance to remember for this client? Add it here.</p>}
             <div className="head"><h2>Bills</h2></div>
             <div className="actions">{([["quote", "Make quotation"], ["invoice", "Make invoice"], ["receipt", "Make receipt"]] as const).map(([k, label]) => <button key={k} onClick={() => go("bills", `${k}:${p.id}`)} aria-label={`${label} for ${p.name}`}>{label}</button>)}</div>
             {p.client_phone && <p>Client number <b>{p.client_phone}</b></p>}

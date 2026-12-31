@@ -12,14 +12,15 @@ import History from "./history";
 import Home from "./home";
 import { Icon, type IconName } from "./icons";
 import Projects from "./projects";
+import Renewals from "./renewals";
 import SignIn, { Brand } from "./sign-in";
 import { useVault } from "./vault";
 
-const TABS = { home: "Home", projects: "Projects", bills: "Bills", expenses: "Expenses", accounts: "Vault", letter: "Create one", upload: "Upload many", history: "History" };
+const TABS = { home: "Home", projects: "Projects", bills: "Bills", renewals: "Renewals", expenses: "Expenses", accounts: "Vault", letter: "Create one", upload: "Upload many", history: "History" };
 export type Tab = keyof typeof TABS;
 const LETTERS: Tab[] = ["letter", "upload", "history"];
 const MENU: { tab: Tab; label: string; icon: IconName }[] = [
-  { tab: "home", label: "Home", icon: "home" }, { tab: "projects", label: "Projects", icon: "projects" }, { tab: "bills", label: "Bills", icon: "bills" }, { tab: "expenses", label: "Expenses", icon: "expenses" },
+  { tab: "home", label: "Home", icon: "home" }, { tab: "projects", label: "Projects", icon: "projects" }, { tab: "bills", label: "Bills", icon: "bills" }, { tab: "renewals", label: "Renewals", icon: "renewals" }, { tab: "expenses", label: "Expenses", icon: "expenses" },
   { tab: "accounts", label: "Vault", icon: "accounts" }, { tab: "letter", label: "Letters", icon: "letters" },
 ];
 
@@ -89,6 +90,7 @@ function Office({ email }: { email?: string }) {
             {tab === "home" && <Home go={go} />}
             {tab === "projects" && <Projects vault={vault} go={go} />}
             {bills.seen && <div hidden={tab !== "bills"}><Bills active={tab === "bills"} ask={bills.ask} /></div>}
+            {tab === "renewals" && <Renewals ask={adding} go={go} />}
             {tab === "expenses" && <Expenses adding={adding} />}
             {/* Hidden, not unmounted: switching tabs must not lose a half-filled form. */}
             <div hidden={tab !== "accounts"}><Accounts vault={vault} /></div>

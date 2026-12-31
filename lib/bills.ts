@@ -21,6 +21,7 @@ export type BillData = {
   intro: string; timeline: string; excluded: string; terms: string; parts: Part[];
   against?: string; // the number of the quotation or invoice it was made from
   part?: number; // which entry of the quotation's payment plan this invoice bills
+  renewal?: { id: string; due_on: string }; // the renewal this invoice is for
   paid?: { amount: number; tds: number; how: string; reference: string; left?: number };
 };
 export type Bill = { id: string; rev: number; kind: Kind; number: string; issued_on: string; status: "open" | "accepted" | "declined" | "cancelled"; project_id: string | null; parent_id: string | null; total: number; data: BillData };
