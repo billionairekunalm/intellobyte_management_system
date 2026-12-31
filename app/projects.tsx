@@ -24,7 +24,7 @@ export async function loadProjects(): Promise<Project[]> {
 
 type Open = { form: "project"; old?: Project; status?: Project["status"] } | { form: "login"; project: Project; old?: Saved } | { form: "attach"; project: Project };
 
-type Go = (tab: "accounts" | "expenses", add?: string) => void;
+type Go = (tab: "accounts" | "expenses" | "bills", add?: string) => void;
 
 export default function Projects({ vault, go }: { vault: Vault; go: Go }) {
   const [projects, setProjects] = useState<Project[]>();
@@ -251,6 +251,8 @@ function ProjectRow({ p, costs, open, busy, vault, toggle, pay, receive, finish,
                 ) : <p className="hint">No costs yet. Choose this client when you add an expense, and it shows here.</p>}
               </>
             )}
+            <div className="head"><h2>Bills</h2></div>
+            <div className="actions">{([["quote", "Make quotation"], ["invoice", "Make invoice"], ["receipt", "Make receipt"]] as const).map(([k, label]) => <button key={k} onClick={() => go("bills", `${k}:${p.id}`)} aria-label={`${label} for ${p.name}`}>{label}</button>)}</div>
             {p.client_phone && <p>Client number <b>{p.client_phone}</b></p>}
             {p.notes && <p className="written">{p.notes}</p>}
             <div className="actions"><button onClick={edit} aria-label={`Edit ${p.name}`}>Edit project</button>{p.status !== "done" && <button disabled={busy} onClick={finish}>Mark finished</button>}<button className="danger" onClick={remove} aria-label={`Delete ${p.name}`}>Delete</button></div>

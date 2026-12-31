@@ -8,7 +8,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 
 export type SavedLetter = Letter & { id: string; created_at: string };
 
-const load = async (path: string) => {
+export const load = async (path: string) => {
   const r = await fetch(path);
   if (!r.ok) throw new Error(`Could not load ${path}`);
   return r.arrayBuffer();

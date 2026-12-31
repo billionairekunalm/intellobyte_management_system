@@ -68,3 +68,20 @@ export function phoneDigits(phone: string): string | undefined {
 export const byName = (project: string, a: { project: string }) => !!project && a.project.trim().toLowerCase() === project.trim().toLowerCase();
 export const loginsOf = <T extends { id: string; project: string }>(p: Pick<Project, "name" | "accounts">, list: T[]) =>
   list.filter((a) => p.accounts.includes(a.id) || byName(p.name, a));
+
+/** Adds money that came in to a project's payments. An unpaid instalment of the same amount is marked paid; otherwise it is taken from the next ones. Undefined when it is more than what is left. */
+export function addPayment(p: Pick<Project, "plan" | "amount" | "payments">, amount: number, date: string): Pick<Project, "plan" | "payments"> | undefined {
+  if (paise(amount) > paise(pending(p))) return;
+  const list = [...p.payments], same = list.findIndex((x) => !x.paid_on && paise(x.amount) === paise(amount));
+  if (p.plan === "open") return { plan: p.plan, payments: [...list, { amount, due_on: "", paid_on: date }].sort((a, b) => a.paid_on!.localeCompare(b.paid_on!)) };
+  if (same >= 0) { list[same] = { ...list[same], paid_on: date }; return { plan: p.plan, payments: list }; }
+  let left = paise(amount);
+  const out = list.flatMap((x): Payment[] => {
+    if (x.paid_on || !left) return [x];
+    const part = Math.min(left, paise(x.amount));
+    left -= part;
+    return [{ ...x, amount: part / 100, paid_on: date }, ...(part < paise(x.amount) ? [{ ...x, amount: (paise(x.amount) - part) / 100 }] : [])];
+  });
+  if (left) out.push({ amount: left / 100, due_on: "", paid_on: date });
+  return { plan: out.length > 1 ? "parts" : p.plan, payments: out };
+}

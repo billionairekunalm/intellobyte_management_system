@@ -13,7 +13,7 @@ import { loadProjects } from "./projects";
 
 const greeting = () => { const h = new Date().getHours(); return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"; };
 
-export default function Home({ go }: { go: (tab: Tab, add?: boolean) => void }) {
+export default function Home({ go }: { go: (tab: Tab, add?: boolean | string) => void }) {
   const [expenses, setExpenses] = useState<Expense[]>();
   const [letters, setLetters] = useState<{ month: number; latest: Pick<SavedLetter, "id" | "student_name" | "role_title" | "issue_date">[] }>();
   const [projects, setProjects] = useState<Project[]>();
@@ -54,6 +54,7 @@ export default function Home({ go }: { go: (tab: Tab, add?: boolean) => void }) 
         </h1>
         <div className="quick">
           <button className="pill sun" onClick={() => go("expenses", true)}><Icon name="plus" />Add expense</button>
+          <button className="pill sky" onClick={() => go("bills", "quote")}><Icon name="plus" />Make quotation</button>
           <button className="pill peri" onClick={() => go("letter")}><Icon name="plus" />Create letter</button>
         </div>
         <Art name="hello" />

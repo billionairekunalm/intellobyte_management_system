@@ -1,5 +1,7 @@
 @font-face { font-family: Tinos; font-weight: 400; src: url(/fonts/Tinos-Regular.ttf); }
 @font-face { font-family: Tinos; font-weight: 700; src: url(/fonts/Tinos-Bold.ttf); }
+@font-face { font-family: Montserrat; font-weight: 500; src: url(/fonts/Montserrat-Medium.ttf); }
+@font-face { font-family: Montserrat; font-weight: 700; src: url(/fonts/Montserrat-Bold.ttf); }
 
 /* Cream paper, black ink, and flat blocks of colour. Ink text goes on every colour except teal and violet, which take white. */
 :root {
@@ -43,6 +45,7 @@ small { display: block; font-size: 14px; color: var(--soft); }
 .menu button:hover { background: #2e2c37; }
 .menu button[aria-current] { color: var(--ink); background: var(--paper); font-weight: 700; }
 .menu .projects[aria-current] { background: var(--teal); color: #fff; }
+.menu .bills[aria-current] { background: var(--sky); }
 .menu .expenses[aria-current] { background: var(--coral); }
 .menu .accounts[aria-current] { background: var(--sun); }
 .menu .letter[aria-current] { background: var(--peri); }
@@ -423,6 +426,36 @@ dialog.card { width: min(560px, calc(100vw - 20px)); max-height: calc(100dvh - 2
 dialog:not([open]) { display: none; }
 dialog::backdrop { background: #17161cb3; }
 dialog form { display: grid; gap: 16px; }
+/* bills */
+.bill-page + .bill-page { margin-top: 14px; }
+.sheet.bill-page text { font-family: Montserrat, sans-serif; }
+.make.sky { background: var(--sky); } .preview.sky { background: var(--sky); max-height: calc(100dvh - 36px); overflow: auto; }
+.bill-desk .back { display: none; }
+.make .money { font-size: 23px; }
+.line-item { display: grid; gap: 12px; padding: 16px; border-radius: 22px; background: var(--paper); }
+.line-item > .head > b { min-width: 0; font-size: 17.5px; line-height: 1.25; overflow-wrap: anywhere; }
+.line-item .head .sum { font-size: 20px; }
+.sums { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px; }
+.sums > .field { grid-template-rows: auto 1fr; }
+.part-card .switch.wide { align-self: end; }
+.adds { margin: 0; padding: 14px 18px; display: grid; gap: 7px; border-radius: 18px; background: var(--paper); font-variant-numeric: tabular-nums; }
+.adds > div { display: flex; justify-content: space-between; gap: 14px; } .adds dd { margin: 0; font-weight: 600; }
+.adds .end { padding-top: 9px; border-top: 1.5px solid var(--line); font-size: 21px; } .adds .end dt, .adds .end dd { font-weight: 800; }
+.plan-part { display: grid; grid-template-columns: minmax(0, 1fr) 74px minmax(84px, auto) 46px; gap: 10px; align-items: end; }
+.plan-part > b { align-self: end; padding-bottom: 14px; text-align: right; font-variant-numeric: tabular-nums; }
+.card .plan-part .round { background: #f4ead7; color: var(--ink); margin-bottom: 2px; }
+.chips button:has(.icon) { display: inline-flex; align-items: center; gap: 6px; } .chips button .icon { width: 18px; height: 18px; }
+.new-bill > div:nth-child(2) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.new-bill > div:nth-child(2) button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 58px; padding: 8px; border-radius: 18px; background: var(--ink); color: #fff; font-weight: 700; }
+.new-bill > div:nth-child(2) button:hover { background: #35323f; }
+.stand { display: inline-block; padding: 3px 11px; border-radius: 99px; font-size: 14px; font-weight: 700; white-space: nowrap; background: #eadcc0; }
+.stand.good { background: #9fdcb9; } .stand.wait { background: var(--sun); } .stand.bad { background: var(--coral); } .stand.off { color: var(--soft); }
+.two-col li { grid-template-columns: minmax(0, 1fr) auto; }
+.worth { display: grid; justify-items: end; gap: 5px; }
+.next-step { display: grid; gap: 10px; padding: 16px 18px; border-radius: 20px; background: var(--sky); }
+.next-step h2 { font-size: 18px; }
+.card .next-step button { background: var(--card); } .card .next-step .dark { background: var(--ink); color: #fff; }
+.card.bill-sheet .next-one { background: var(--sky); }
 /* documents in the vault */
 .drop.slim { padding: 20px 16px; border-width: 2px; border-radius: 22px; gap: 9px; font-size: 14.5px; }
 .attached { list-style: none; margin: 0; padding: 4px 6px 4px 16px; border-radius: 18px; background: var(--paper); }
@@ -521,7 +554,15 @@ dialog form { display: grid; gap: 16px; }
   .cal .grid { grid-auto-rows: 48px; min-height: 314px; } .cal .grid button { width: 46px; height: 46px; font-size: 17.5px; }
   dialog.card { width: 100%; max-width: 100%; margin: auto 0 0; max-height: 94dvh; border-radius: 28px 28px 0 0; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 }
+@media (max-width: 1180px) {
+  .bill-desk.look .steps { display: none; } .bill-desk.look .preview { display: block; position: static; max-height: none; padding: 14px; }
+  .bill-desk .back { display: block; margin: 0 0 14px; background: var(--ink); color: #fff; font-weight: 600; }
+}
 @media (max-width: 480px) {
+  .menu button { min-width: 44px; padding: 10px; } .menu button[aria-current] { padding: 10px 14px; }
+  .new-bill > div:nth-child(2) button { flex-direction: column; gap: 2px; min-height: 70px; font-size: 15px; }
+  .plan-part { grid-template-columns: minmax(0, 1fr) 70px 46px; row-gap: 4px; padding-bottom: 8px; } .plan-part > b { grid-row: 2; grid-column: 1 / -1; padding: 0 4px; text-align: left; }
+  .bill-list li { grid-template-columns: auto minmax(0, 1fr); } .bill-list .worth { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
   .keyrow, .desk .two:not(.pair) { grid-template-columns: minmax(0, 1fr); }
   .pair .pick.pick { padding-left: 13px; font-size: 16px; }
   .switch { width: 100%; }

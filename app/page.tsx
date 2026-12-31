@@ -4,6 +4,7 @@ import type { User } from "@supabase/supabase-js";
 import { loadRoles, message, supabase } from "../lib/client.ts";
 import type { Role } from "../lib/roles.ts";
 import Accounts from "./accounts";
+import Bills, { type Ask } from "./bills";
 import Bulk from "./bulk";
 import Expenses from "./expenses";
 import Generator from "./generator";
@@ -14,11 +15,11 @@ import Projects from "./projects";
 import SignIn, { Brand } from "./sign-in";
 import { useVault } from "./vault";
 
-const TABS = { home: "Home", projects: "Projects", expenses: "Expenses", accounts: "Vault", letter: "Create one", upload: "Upload many", history: "History" };
+const TABS = { home: "Home", projects: "Projects", bills: "Bills", expenses: "Expenses", accounts: "Vault", letter: "Create one", upload: "Upload many", history: "History" };
 export type Tab = keyof typeof TABS;
 const LETTERS: Tab[] = ["letter", "upload", "history"];
 const MENU: { tab: Tab; label: string; icon: IconName }[] = [
-  { tab: "home", label: "Home", icon: "home" }, { tab: "projects", label: "Projects", icon: "projects" }, { tab: "expenses", label: "Expenses", icon: "expenses" },
+  { tab: "home", label: "Home", icon: "home" }, { tab: "projects", label: "Projects", icon: "projects" }, { tab: "bills", label: "Bills", icon: "bills" }, { tab: "expenses", label: "Expenses", icon: "expenses" },
   { tab: "accounts", label: "Vault", icon: "accounts" }, { tab: "letter", label: "Letters", icon: "letters" },
 ];
 
@@ -51,7 +52,8 @@ function Office({ email }: { email?: string }) {
     return asked && asked in TABS ? (asked as Tab) : "home";
   });
   const [adding, setAdding] = useState<boolean | string>(false); // opens the expense form straight away; a string is the project it is for
-  const go = (t: Tab, add: boolean | string = false) => { setTab(t); setAdding(add); history.replaceState(null, "", `?tab=${t}`); window.scrollTo(0, 0); };
+  const [bills, setBills] = useState<{ seen: boolean; ask?: Ask }>({ seen: tab === "bills" }); // stays mounted after the first visit, so a half-filled bill is not lost
+  const go = (t: Tab, add: boolean | string = false) => { setTab(t); setAdding(add); if (t === "bills") setBills({ seen: true, ask: typeof add === "string" ? { what: add } : undefined }); history.replaceState(null, "", `?tab=${t}`); window.scrollTo(0, 0); };
 
   async function refresh() {
     try {
@@ -86,6 +88,7 @@ function Office({ email }: { email?: string }) {
           <>
             {tab === "home" && <Home go={go} />}
             {tab === "projects" && <Projects vault={vault} go={go} />}
+            {bills.seen && <div hidden={tab !== "bills"}><Bills active={tab === "bills"} ask={bills.ask} /></div>}
             {tab === "expenses" && <Expenses adding={adding} />}
             {/* Hidden, not unmounted: switching tabs must not lose a half-filled form. */}
             <div hidden={tab !== "accounts"}><Accounts vault={vault} /></div>
